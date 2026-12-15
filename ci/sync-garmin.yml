@@ -1,4 +1,4 @@
-name: Strava 동기화
+name: Garmin 동기화
 
 on:
   schedule:
@@ -15,7 +15,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: strava-sync
+  group: garmin-sync
   cancel-in-progress: false
 
 jobs:
@@ -33,29 +33,23 @@ jobs:
 
       - name: 인증 값 확인
         env:
-          STRAVA_CLIENT_ID: ${{ secrets.STRAVA_CLIENT_ID }}
-          STRAVA_CLIENT_SECRET: ${{ secrets.STRAVA_CLIENT_SECRET }}
-          STRAVA_REFRESH_TOKEN: ${{ secrets.STRAVA_REFRESH_TOKEN }}
+          GARMIN_PERSONAL_API_KEY: ${{ secrets.GARMIN_PERSONAL_API_KEY }}
         run: |
-          missing=0
-          for name in STRAVA_CLIENT_ID STRAVA_CLIENT_SECRET STRAVA_REFRESH_TOKEN; do
-            if [ -z "${!name}" ]; then echo "::error::저장소 Secrets 에 $name 이(가) 없습니다."; missing=1; fi
-          done
-          if [ "$missing" = "1" ]; then
-            echo "Settings → Secrets and variables → Actions 에서 위 값을 추가한 뒤 다시 실행해 주세요."
+          if [ -z "$GARMIN_PERSONAL_API_KEY" ]; then
+            echo "::error::저장소 Secrets 에 GARMIN_PERSONAL_API_KEY 가 없습니다."
+            echo "Garmin Connect 웹 → 프로필 → 설정 → Personal API Key 에서 키를 만들고,"
+            echo "Settings → Secrets and variables → Actions 에 같은 이름으로 저장해 주세요."
             exit 1
           fi
 
-      - name: Strava 활동 내려받기
+      - name: Garmin 활동 내려받기
         env:
-          STRAVA_CLIENT_ID: ${{ secrets.STRAVA_CLIENT_ID }}
-          STRAVA_CLIENT_SECRET: ${{ secrets.STRAVA_CLIENT_SECRET }}
-          STRAVA_REFRESH_TOKEN: ${{ secrets.STRAVA_REFRESH_TOKEN }}
+          GARMIN_PERSONAL_API_KEY: ${{ secrets.GARMIN_PERSONAL_API_KEY }}
         run: |
           if [ "${{ inputs.full }}" = "true" ]; then
-            python3 scripts/sync_strava.py --full
+            python3 scripts/sync_garmin.py --full
           else
-            python3 scripts/sync_strava.py
+            python3 scripts/sync_garmin.py
           fi
 
       - name: 바뀐 데이터 커밋
@@ -67,5 +61,5 @@ jobs:
             echo "바뀐 내용이 없어 커밋하지 않습니다."
             exit 0
           fi
-          git commit -m "chore: Strava 활동 동기화 $(TZ=Asia/Seoul date +'%Y-%m-%d %H:%M KST')"
+          git commit -m "chore: Garmin 활동 동기화 $(TZ=Asia/Seoul date +'%Y-%m-%d %H:%M KST')"
           git push

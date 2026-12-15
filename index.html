@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f2f4f8">
-<title>지혜코의 활동 대시보드 · Strava</title>
-<meta name="description" content="지혜코의 러닝·하이킹 기록을 한눈에 보는 Strava 활동 대시보드">
+<title>지혜코의 활동 대시보드 · Garmin</title>
+<meta name="description" content="지혜코의 러닝·하이킹 기록을 한눈에 보는 Garmin 활동 대시보드">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23ef5b2a'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='bold'%3EJ%3C/text%3E%3C/svg%3E">
 <style>
   :root{
@@ -226,7 +226,7 @@
       <div class="logo" aria-hidden="true">J</div>
       <div class="bt">
         <b>지혜코의 활동 대시보드</b>
-        <span>Strava Activity Dashboard</span>
+        <span>Garmin Activity Dashboard</span>
       </div>
     </div>
     <nav class="seg" id="sportSeg" aria-label="종목 필터"></nav>
@@ -246,16 +246,16 @@
 
   <section class="card empty" id="empty" hidden>
     <div class="emo">🛰️</div>
-    <h2>Strava 데이터 동기화 대기 중입니다</h2>
-    <p>아직 <code>data/activities.json</code>에 활동이 없습니다. GitHub Actions가 매일 새벽 5시(한국시간)에 Strava에서 활동을 받아 이 페이지에 채웁니다. 저장소 Secrets에 Strava 인증 값을 넣고 동기화를 한 번 실행하면 바로 나타납니다.</p>
+    <h2>Garmin 데이터 동기화 대기 중입니다</h2>
+    <p>아직 <code>data/activities.json</code>에 활동이 없습니다. GitHub Actions가 매일 새벽 5시(한국시간)에 Garmin Connect에서 활동을 받아 이 페이지에 채웁니다. 저장소 Secrets에 Personal API 키가 들어가면 첫 동기화가 바로 시작됩니다.</p>
     <div class="act">
       <a class="btn primary" id="actionsLink" href="#" target="_blank" rel="noopener">동기화 실행 화면 열기</a>
       <a class="btn" id="repoLink" href="#" target="_blank" rel="noopener">저장소 보기</a>
     </div>
     <ul>
-      <li>Settings → Secrets and variables → Actions 에 <code>STRAVA_CLIENT_ID</code>, <code>STRAVA_CLIENT_SECRET</code>, <code>STRAVA_REFRESH_TOKEN</code> 을 저장합니다.</li>
-      <li>Actions → “Strava 동기화” → <b>Run workflow</b> 를 눌러 첫 동기화를 돌립니다.</li>
-      <li>동기화가 끝나면 <code>data/activities.json</code> 이 커밋되고, 이 페이지에 그래프와 기록이 나타납니다.</li>
+      <li>Garmin Connect 웹 → 프로필 → 설정 → <b>Personal API Key</b> 에서 키를 만들고 만료 기간(30일~1년)을 정합니다. 키는 한 번만 보여 주니 바로 복사합니다.</li>
+      <li>저장소 Settings → Secrets and variables → Actions 에 <code>GARMIN_PERSONAL_API_KEY</code> 로 저장합니다.</li>
+      <li>Actions → “Garmin 동기화” → <b>Run workflow</b> 를 누르면 첫 동기화가 돌고, <code>data/activities.json</code> 이 커밋되면서 그래프와 기록이 나타납니다.</li>
     </ul>
   </section>
 
@@ -342,7 +342,7 @@
   </section>
 
   <footer class="foot">
-    Strava API로 매일 동기화한 개인 운동 기록 · <a id="repoFoot" href="#" target="_blank" rel="noopener">GitHub 저장소</a><br>
+    Garmin Connect Personal API로 매일 동기화한 개인 운동 기록 · <a id="repoFoot" href="#" target="_blank" rel="noopener">GitHub 저장소</a><br>
     거리·상승고도는 m 단위 원본을 km·m로, 시간은 초 원본을 h:mm로 환산했습니다.
   </footer>
 </main>
@@ -354,33 +354,39 @@
   /* ================= 설정 ================= */
   const DATA_URL = 'data/activities.json';
   const REPO = 'hejkozy/strava-activities';
-  const ACTIONS_URL = 'https://github.com/' + REPO + '/actions/workflows/sync-strava.yml';
+  const ACTIONS_URL = 'https://github.com/' + REPO + '/actions/workflows/sync-garmin.yml';
   const REPO_URL = 'https://github.com/' + REPO;
   const PAGE_SIZE = 60;
 
   const GROUP_ORDER = ['run', 'hike', 'other'];
   const GROUPS = {
-    run:   { label: '러닝',       emoji: '🏃', color: '#ef5b2a', types: ['Run', 'TrailRun', 'VirtualRun'] },
-    hike:  { label: '하이킹·등산', emoji: '🥾', color: '#0f9d76', types: ['Hike', 'Walk', 'Snowshoe'] },
+    run:   { label: '러닝',       emoji: '🏃', color: '#ef5b2a', types: ['running', 'trail_running', 'treadmill_running', 'track_running', 'indoor_running', 'obstacle_run'] },
+    hike:  { label: '하이킹·등산', emoji: '🥾', color: '#0f9d76', types: ['hiking', 'walking', 'casual_walking', 'speed_walking', 'mountaineering'] },
     other: { label: '기타',       emoji: '🏋️', color: '#8b95a8', types: [] }
   };
 
   const TYPE_KO = {
-    Run: '러닝', TrailRun: '트레일 러닝', VirtualRun: '가상 러닝',
-    Hike: '하이킹', Walk: '걷기', Snowshoe: '스노슈',
-    Ride: '라이딩', VirtualRide: '가상 라이딩', EBikeRide: 'E바이크', GravelRide: '그래블',
-    MountainBikeRide: 'MTB', EMountainBikeRide: 'E-MTB',
-    Swim: '수영', Rowing: '로잉', VirtualRow: '가상 로잉', Kayaking: '카약', Canoeing: '카누',
-    StandUpPaddling: 'SUP', Surfing: '서핑', Windsurf: '윈드서핑', Sail: '세일링',
-    WeightTraining: '웨이트', Workout: '운동', Yoga: '요가', Pilates: '필라테스',
-    Elliptical: '일립티컬', StairStepper: '계단 오르기', Crossfit: '크로스핏',
-    HighIntensityIntervalTraining: 'HIIT', PhysicalTherapy: '물리치료',
-    RockClimbing: '클라이밍', IceSkate: '아이스스케이트', InlineSkate: '인라인', RollerSki: '롤러스키',
-    Skateboard: '스케이트보드', Soccer: '축구', Tennis: '테니스', Badminton: '배드민턴', Golf: '골프',
-    Squash: '스쿼시', TableTennis: '탁구', Volleyball: '배구', Basketball: '농구', Pickleball: '피클볼',
-    Skiing: '스키', AlpineSki: '알파인 스키', BackcountrySki: '백컨트리 스키', NordicSki: '노르딕 스키',
-    Snowboard: '스노보드', Handcycle: '핸드사이클', Wheelchair: '휠체어', Dance: '댄스',
-    MartialArts: '무술', Boxing: '복싱', Gymnastics: '체조', Orienteering: '오리엔티어링'
+    running: '러닝', trail_running: '트레일 러닝', treadmill_running: '트레드밀 러닝', track_running: '트랙 러닝',
+    indoor_running: '실내 러닝', obstacle_run: '장애물 러닝', ultra_run: '울트라 러닝',
+    hiking: '하이킹', walking: '걷기', casual_walking: '산책', speed_walking: '속보', mountaineering: '등반',
+    cycling: '라이딩', road_biking: '로드 라이딩', mountain_biking: 'MTB', gravel_cycling: '그래블',
+    indoor_cycling: '실내 사이클', virtual_ride: '가상 라이딩', e_bike_fitness: 'E바이크', e_bike_mountain: 'E-MTB',
+    downhill_biking: '다운힐', cyclocross: '사이클로크로스', track_cycling: '트랙 사이클링',
+    swimming: '수영', lap_swimming: '실내 수영', open_water_swimming: '오픈워터 수영',
+    strength_training: '근력 운동', indoor_cardio: '실내 유산소', cardio: '유산소', hiit: 'HIIT',
+    fitness_equipment: '기구 운동', yoga: '요가', pilates: '필라테스', breathwork: '호흡 운동',
+    meditation: '명상', elliptical: '일립티컬', stair_climbing: '계단 오르기', floor_climbing: '계단',
+    bouldering: '볼더링', rock_climbing: '클라이밍', indoor_climbing: '실내 클라이밍',
+    skiing: '스키', alpine_skiing: '알파인 스키', backcountry_skiing: '백컨트리 스키', nordic_skiing: '노르딕 스키',
+    snowboarding: '스노보드', snowshoeing: '스노슈', ice_skating: '아이스스케이트', inline_skating: '인라인',
+    skate_skiing: '스케이트 스키', rowing: '로잉', indoor_rowing: '실내 로잉', kayaking: '카약',
+    stand_up_paddleboarding: 'SUP', surfing: '서핑', windsurfing: '윈드서핑', sailing: '세일링', whitewater_rafting: '래프팅',
+    tennis: '테니스', badminton: '배드민턴', squash: '스쿼시', table_tennis: '탁구', pickleball: '피클볼',
+    racquetball: '라켓볼', golf: '골프', soccer: '축구', basketball: '농구', volleyball: '배구', baseball: '야구',
+    american_football: '미식축구', field_hockey: '하키', ice_hockey: '아이스하키', rugby: '럭비', cricket: '크리켓',
+    boxing: '복싱', martial_arts: '무술', wrestling: '레슬링', gymnastics: '체조', dance: '댄스',
+    orienteering: '오리엔티어링', hunting: '사냥', fishing: '낚시', horseback_riding: '승마', rucking: '러킹',
+    other: '기타'
   };
 
   const METRICS = {
@@ -472,8 +478,11 @@
       prCount: num(raw.pr_count, 0),
       achievements: num(raw.achievement_count, 0),
       kudos: num(raw.kudos_count, 0),
+      cadence: num(raw.cadence, null),
+      aerobicTe: num(raw.aerobic_te, null),
+      trainingLoad: num(raw.training_load, null),
       trainer: !!raw.trainer,
-      url: raw.id != null ? 'https://www.strava.com/activities/' + raw.id : null
+      url: raw.id != null ? 'https://connect.garmin.com/modern/activity/' + raw.id : null
     };
   }
 
@@ -835,9 +844,11 @@
     html += f('최고 속도', a.maxSpeed ? fmt(a.maxSpeed * 3.6, 1) : '—', a.maxSpeed ? 'km/h' : '');
     html += f('PR · 업적', fmt(a.prCount, 0) + ' · ' + fmt(a.achievements, 0), '');
     html += f('좋아요', fmt(a.kudos, 0), '');
+    if (a.cadence) html += f('평균 케이던스', fmt(a.cadence, 0), 'spm');
+    if (a.aerobicTe) html += f('유산소 훈련 효과', fmt(a.aerobicTe, 1), '');
+    if (a.trainingLoad) html += f('훈련 부하', fmt(Math.round(a.trainingLoad), 0), '');
     html += '<div class="act">';
-    if (a.url) html += '<a class="btn primary" href="' + a.url + '" target="_blank" rel="noopener">Strava에서 보기 ↗</a>';
-    if (a.trainer) html += '<span class="btn" style="cursor:default">실내 기록</span>';
+    if (a.url) html += '<a class="btn primary" href="' + a.url + '" target="_blank" rel="noopener">Garmin Connect에서 보기 ↗</a>';
     html += '</div></div>';
     return html;
   }
