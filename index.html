@@ -59,7 +59,7 @@
   .heroline{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}
   .range{font-size:15px;color:var(--ink2);font-weight:600}
   .range b{color:var(--ink);font-weight:750}
-  .range .sep{color:#c6ccd8;margin:0 7px;font-weight:400}
+  .range .sep{color:#aab4c4;margin:0 8px;font-weight:400}
   .sync{display:inline-flex;align-items:center;gap:7px;font-size:12px;color:var(--ink2);background:#fff;border:1px solid var(--line);border-radius:999px;padding:6px 12px;box-shadow:var(--shadow)}
   .sync i{width:7px;height:7px;border-radius:50%;background:var(--hike);box-shadow:0 0 0 3px rgba(15,157,118,.16);flex:0 0 7px}
   .sync.stale i{background:#d9a400;box-shadow:0 0 0 3px rgba(217,164,0,.16)}
@@ -555,12 +555,12 @@
       const on = state.sport === g ? ' on' : (state.sport === 'all' ? '' : ' dim');
       return '<article class="kpi' + on + '" style="--c:' + GROUPS[g].color + '">' +
         '<div class="kh"><span class="ke" aria-hidden="true">' + GROUPS[g].emoji + '</span><b>' + GROUPS[g].label + '</b>' +
-        '<span class="kc">' + fmt(list.length, 0) + '회</span></div>' +
+        '<span class="kc">평균 ' + (list.length ? fmt(dist / list.length / 1000, 1) : '—') + ' km</span></div>' +
         '<div class="kg">' +
+        '<div><span>횟수</span><strong>' + fmt(list.length, 0) + '<em>회</em></strong></div>' +
         '<div><span>거리</span><strong>' + km1(dist) + '<em>km</em></strong></div>' +
         '<div><span>시간</span><strong>' + (moving ? fmt(moving / 3600, 1) : '—') + '<em>h</em></strong></div>' +
         '<div><span>상승고도</span><strong>' + (elev ? fmt(Math.round(elev), 0) : '—') + '<em>m</em></strong></div>' +
-        '<div><span>평균 거리</span><strong>' + (list.length ? fmt(dist / list.length / 1000, 1) : '—') + '<em>km</em></strong></div>' +
         '</div></article>';
     }).join('');
   }
@@ -587,6 +587,7 @@
       'H' + (x + w - r) + 'Q' + (x + w) + ',' + y + ' ' + (x + w) + ',' + (y + r) + 'V' + (y + h) + 'Z';
   }
   function axisLabel(v, metric) {
+    if (!v) return '0';
     if (metric === 'count') return fmt(Math.round(v), 0);
     if (metric === 'elev') return fmt(Math.round(v), 0);
     return fmt(v, v >= 100 ? 0 : 1);
@@ -659,19 +660,27 @@
       });
 
       if (step >= 22 || i % Math.ceil(28 / step) === 0 || i === years.length - 1) {
-        svg.appendChild(svgEl('text', { x: cx, y: pad.t + ih + 18, 'text-anchor': 'middle', class: 'ylab' + (sel ? ' on' : '') },
-          step < 30 ? "'" + String(year).slice(2) : String(year)));
+        const lab = svgEl('text', { x: cx, y: pad.t + ih + 18, 'text-anchor': 'middle', class: 'ylab' + (sel ? ' on' : '') },
+          step < 30 ? "'" + String(year).slice(2) : String(year));
+        lab.addEventListener('click', () => toggleYear(year));
+        svg.appendChild(lab);
       }
 
       const hit = svgEl('rect', { x: x0, y: pad.t, width: Math.max(step, 2), height: ih, class: 'colhit', 'data-year': year, tabindex: '-1' });
       hit.addEventListener('mouseenter', () => showYearTip(tip, host, year, cx, pad.t + ih - acc, rec, groups, totals[years.indexOf(year)], step, W));
       hit.addEventListener('mousemove', () => showYearTip(tip, host, year, cx, pad.t + ih - acc, rec, groups, totals[years.indexOf(year)], step, W));
       hit.addEventListener('mouseleave', () => { tip.hidden = true; });
-      hit.addEventListener('click', () => { state.year = state.year === year ? null : year; state.limit = PAGE_SIZE; renderAll(); });
+      hit.addEventListener('click', () => toggleYear(year));
       svg.appendChild(hit);
     });
 
     host.appendChild(svg);
+  }
+
+  function toggleYear(year) {
+    state.year = state.year === year ? null : year;
+    state.limit = PAGE_SIZE;
+    renderAll();
   }
 
   function showYearTip(tip, host, year, cx, topY, rec, groups, total, step, W) {
