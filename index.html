@@ -968,7 +968,8 @@
       const b = e.target.closest('button[data-year]');
       if (!b) return;
       const v = b.dataset.year;
-      state.year = v === '' ? null : +v;
+      const y = v === '' ? null : +v;
+      state.year = (y != null && y === state.year) ? null : y;
       state.limit = PAGE_SIZE;
       renderAll();
     });
