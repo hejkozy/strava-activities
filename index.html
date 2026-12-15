@@ -1,0 +1,1028 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f2f4f8">
+<title>지혜코의 활동 대시보드 · Strava</title>
+<meta name="description" content="지혜코의 러닝·하이킹 기록을 한눈에 보는 Strava 활동 대시보드">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23ef5b2a'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='bold'%3EJ%3C/text%3E%3C/svg%3E">
+<style>
+  :root{
+    color-scheme: light;
+    --bg:#f2f4f8; --card:#ffffff; --ink:#0f172a; --ink2:#475467; --muted:#8792a2; --line:#e4e8f0;
+    --run:#ef5b2a; --hike:#0f9d76; --other:#8b95a8;
+    --blue:#2563eb; --violet:#7c3aed;
+    --shadow:0 1px 2px rgba(16,24,40,.04), 0 10px 26px -14px rgba(16,24,40,.18);
+    --r:16px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--ink); -webkit-font-smoothing:antialiased;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo","Pretendard","Malgun Gothic","Noto Sans KR",Roboto,Helvetica,Arial,sans-serif;
+    font-size:14px; line-height:1.5; letter-spacing:-.01em;
+  }
+  button{font-family:inherit;font-size:inherit;color:inherit}
+  a{color:var(--run);text-decoration:none}
+  a:hover{text-decoration:underline}
+  ::selection{background:#ffd9c9}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 18px 72px}
+  .num,.tabular{font-variant-numeric:tabular-nums}
+
+  /* ---------- top bar ---------- */
+  .top{position:sticky;top:0;z-index:30;background:rgba(242,244,248,.86);backdrop-filter:saturate(160%) blur(12px);border-bottom:1px solid var(--line)}
+  .topin{max-width:1180px;margin:0 auto;padding:11px 18px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+  .brand{display:flex;align-items:center;gap:11px;min-width:0}
+  .logo{
+    width:38px;height:38px;border-radius:12px;flex:0 0 38px;display:flex;align-items:center;justify-content:center;
+    font-weight:800;font-size:17px;color:#fff;letter-spacing:-.02em;
+    background:linear-gradient(140deg,#ef5b2a,#b3270a);box-shadow:0 6px 16px -6px rgba(239,91,42,.9);
+  }
+  .bt{min-width:0}
+  .bt b{display:block;font-size:15px;font-weight:750;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .bt span{display:block;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-top:1px}
+  .seg{display:flex;gap:4px;background:#e8ecf3;border-radius:12px;padding:4px;margin-left:auto;flex-wrap:wrap}
+  .seg button{
+    border:1px solid transparent;background:transparent;border-radius:9px;padding:7px 13px;font-size:13px;font-weight:600;
+    color:var(--ink2);cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:background .15s,color .15s,box-shadow .15s;white-space:nowrap;
+  }
+  .seg button:hover{background:rgba(255,255,255,.7)}
+  .seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(16,24,40,.10),0 4px 10px -6px rgba(16,24,40,.25)}
+  .seg button .n{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;font-weight:600}
+  .seg button.on .n{color:var(--ink2)}
+  .seg.small button{padding:5px 10px;font-size:12px}
+  .seg.small{background:#f1f4f9}
+
+  /* ---------- hero ---------- */
+  .hero{padding:26px 2px 4px}
+  .heroline{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}
+  .range{font-size:15px;color:var(--ink2);font-weight:600}
+  .range b{color:var(--ink);font-weight:750}
+  .range .sep{color:#c6ccd8;margin:0 7px;font-weight:400}
+  .sync{display:inline-flex;align-items:center;gap:7px;font-size:12px;color:var(--ink2);background:#fff;border:1px solid var(--line);border-radius:999px;padding:6px 12px;box-shadow:var(--shadow)}
+  .sync i{width:7px;height:7px;border-radius:50%;background:var(--hike);box-shadow:0 0 0 3px rgba(15,157,118,.16);flex:0 0 7px}
+  .sync.stale i{background:#d9a400;box-shadow:0 0 0 3px rgba(217,164,0,.16)}
+  .sync.none i{background:var(--muted);box-shadow:0 0 0 3px rgba(135,146,162,.16)}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;min-height:0}
+  .chip{display:inline-flex;align-items:center;gap:7px;background:#fff;border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:12px;font-weight:600;color:var(--ink2);box-shadow:var(--shadow)}
+  .chip button{border:0;background:transparent;cursor:pointer;color:var(--muted);font-size:14px;line-height:1;padding:0 0 0 2px}
+  .chip button:hover{color:var(--run)}
+
+  /* ---------- cards ---------- */
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:18px 18px 16px;margin-top:16px}
+  .chead{display:flex;align-items:flex-start;gap:12px;justify-content:space-between;flex-wrap:wrap}
+  .chead h2{margin:0;font-size:15px;font-weight:750;letter-spacing:-.02em}
+  .hint{margin:3px 0 0;font-size:12px;color:var(--muted)}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;margin:14px 0 2px;font-size:11.5px;color:var(--ink2)}
+  .legend span{display:inline-flex;align-items:center;gap:6px}
+  .legend i{width:9px;height:9px;border-radius:3px;background:var(--c);display:inline-block}
+
+  /* ---------- kpi ---------- */
+  .kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:18px}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:16px 16px 14px;position:relative;overflow:hidden;transition:box-shadow .15s,opacity .15s}
+  .kpi::before{content:"";position:absolute;inset:0 0 auto 0;height:3px;background:linear-gradient(90deg,var(--c),color-mix(in srgb,var(--c) 35%,#fff))}
+  .kpi .kh{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+  .kpi .ke{font-size:16px}
+  .kpi .kh b{font-size:14px;font-weight:750;letter-spacing:-.02em}
+  .kpi .kc{margin-left:auto;font-size:11.5px;color:var(--muted);background:#f4f6fa;border-radius:999px;padding:3px 9px;font-weight:650;font-variant-numeric:tabular-nums}
+  .kpi .kg{display:grid;grid-template-columns:1fr 1fr;gap:9px 12px}
+  .kpi .kg div{min-width:0}
+  .kpi .kg span{display:block;font-size:10.5px;color:var(--muted);font-weight:600;letter-spacing:.02em}
+  .kpi .kg strong{display:block;font-size:19px;font-weight:750;letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1.25}
+  .kpi .kg em{font-style:normal;font-size:11px;font-weight:600;color:var(--muted);margin-left:2px}
+  .kpi.dim{opacity:.5}
+  .kpi.on{box-shadow:0 1px 2px rgba(16,24,40,.05),0 14px 30px -16px color-mix(in srgb,var(--c) 60%,transparent);border-color:color-mix(in srgb,var(--c) 30%,var(--line))}
+
+  /* ---------- charts ---------- */
+  .grid2{display:grid;grid-template-columns:1.08fr .92fr;gap:16px}
+  .chartwrap{position:relative;margin-top:8px}
+  .chart{width:100%;height:290px}
+  .chart svg{display:block;width:100%;height:100%;overflow:visible}
+  .chart text{font-family:inherit}
+  .axis{font-size:10.5px;fill:#98a2b3}
+  .grid-line{stroke:#eef1f6;stroke-width:1}
+  .base-line{stroke:#e4e8f0;stroke-width:1}
+  .bar{cursor:pointer;transition:opacity .15s}
+  .bar.dimmed{opacity:.32}
+  .colhit{fill:transparent;cursor:pointer}
+  .colhit:hover{fill:rgba(15,23,42,.035)}
+  .colsel{fill:rgba(239,91,42,.06);pointer-events:none}
+  .ylab{cursor:pointer;font-size:10.5px;fill:#98a2b3;font-variant-numeric:tabular-nums}
+  .ylab.on{fill:var(--run);font-weight:750}
+  .tip{
+    position:absolute;pointer-events:none;z-index:5;background:#0b1220;color:#e8eef7;border-radius:10px;padding:9px 11px;
+    font-size:11.5px;line-height:1.55;box-shadow:0 12px 28px -12px rgba(3,7,18,.7);transform:translate(-50%,-112%);white-space:nowrap;
+  }
+  .tip b{display:block;font-size:12px;color:#fff;margin-bottom:3px;letter-spacing:.01em}
+  .tip .r{display:flex;align-items:center;gap:6px;justify-content:space-between}
+  .tip .r i{width:7px;height:7px;border-radius:2px;background:var(--c);display:inline-block;flex:0 0 7px}
+  .tip .r em{font-style:normal;color:#9fb0c6;margin-left:10px;font-variant-numeric:tabular-nums}
+  .tip .tot{border-top:1px solid rgba(255,255,255,.14);margin-top:5px;padding-top:5px;display:flex;justify-content:space-between;gap:14px;color:#fff;font-weight:700}
+
+  /* ---------- pr grid ---------- */
+  .pricks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:14px}
+  .prick{border:1px solid var(--line);border-radius:13px;padding:13px 14px;background:linear-gradient(180deg,#fbfcfe,#fff)}
+  .prick .lab{font-size:11px;color:var(--muted);font-weight:650;display:flex;align-items:center;gap:6px}
+  .prick .val{font-size:22px;font-weight:780;letter-spacing:-.03em;margin-top:6px;font-variant-numeric:tabular-nums;line-height:1.15}
+  .prick .val em{font-style:normal;font-size:12px;font-weight:650;color:var(--ink2);margin-left:3px}
+  .prick .who{font-size:11.5px;color:var(--ink2);margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .prick .who span{color:var(--muted)}
+
+  /* ---------- table ---------- */
+  .thead{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:14px 0 0}
+  .search{flex:1 1 240px;min-width:180px;position:relative}
+  .search svg{position:absolute;left:11px;top:50%;transform:translateY(-50%);width:15px;height:15px;fill:none;stroke:#98a2b3;stroke-width:2}
+  .search input{
+    width:100%;border:1px solid var(--line);background:#f8fafc;border-radius:11px;padding:10px 12px 10px 34px;font-size:13px;color:var(--ink);
+    outline:none;transition:border-color .15s,background .15s,box-shadow .15s;font-family:inherit;
+  }
+  .search input::placeholder{color:#a6b0be}
+  .search input:focus{border-color:#f7b39b;background:#fff;box-shadow:0 0 0 3px rgba(239,91,42,.12)}
+  .tcount{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .twrap{overflow-x:auto;margin:12px -4px 0;padding:0 4px;-webkit-overflow-scrolling:touch}
+  table.tbl{width:100%;border-collapse:separate;border-spacing:0;font-size:13px}
+  table.tbl th{
+    text-align:left;font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.02em;text-transform:none;
+    padding:0 10px 9px;border-bottom:1px solid var(--line);white-space:nowrap;cursor:pointer;user-select:none;position:relative;
+  }
+  table.tbl th:hover{color:var(--ink2)}
+  table.tbl th.num,table.tbl td.num{text-align:right}
+  table.tbl th[data-k]::after{content:"";display:inline-block;width:0;height:0;margin-left:5px;vertical-align:middle;border:4px solid transparent;opacity:0}
+  table.tbl th[aria-sort="ascending"]::after{opacity:1;border-bottom-color:var(--ink2);margin-bottom:4px}
+  table.tbl th[aria-sort="descending"]::after{opacity:1;border-top-color:var(--ink2);margin-top:4px}
+  table.tbl td{padding:11px 10px;border-bottom:1px solid #f0f3f8;vertical-align:middle;white-space:nowrap}
+  tr.row{cursor:pointer}
+  tr.row:hover td{background:#fafbfd}
+  tr.row td.nm{max-width:340px;overflow:hidden;text-overflow:ellipsis;font-weight:600;white-space:nowrap}
+  tr.row.open td{background:#fbfcfe}
+  tr.row td.c-date .d{font-weight:650;font-variant-numeric:tabular-nums}
+  tr.row td.c-date .w{color:var(--muted);font-size:11px;margin-left:5px}
+  .pill{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:650;color:var(--ink2);background:#f4f6fa;border-radius:999px;padding:4px 10px}
+  .pill::before{content:"";width:7px;height:7px;border-radius:2px;background:var(--c);display:inline-block}
+  tr.detail td{background:#fbfcfe;border-bottom:1px solid #eef1f6;padding:0}
+  .det{padding:14px 16px 16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:14px 18px}
+  .det .f{min-width:0}
+  .det .f span{display:block;font-size:10.5px;color:var(--muted);font-weight:650;margin-bottom:3px}
+  .det .f b{font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+  .det .f b em{font-style:normal;font-size:11px;color:var(--muted);font-weight:600;margin-left:2px}
+  .det .act{grid-column:1/-1;display:flex;gap:10px;flex-wrap:wrap;margin-top:2px}
+  .btn{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 13px;font-size:12.5px;font-weight:650;color:var(--ink);cursor:pointer;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+  .btn:hover{border-color:#cfd6e2;text-decoration:none}
+  .btn.primary{background:var(--run);border-color:var(--run);color:#fff}
+  .btn.primary:hover{background:#e14f20}
+  .more{display:block;width:100%;margin-top:14px;padding:11px;border:1px dashed #d6dde8;border-radius:11px;background:#fbfcfe;color:var(--ink2);font-size:12.5px;font-weight:650;cursor:pointer}
+  .more:hover{background:#f6f8fc;border-color:#c6cfdd}
+  .empty{text-align:center;padding:44px 24px 40px}
+  .empty .emo{font-size:34px;line-height:1}
+  .empty h2{margin:14px 0 0;font-size:17px;font-weight:750;letter-spacing:-.02em}
+  .empty p{margin:9px auto 0;max-width:600px;color:var(--ink2);font-size:13px}
+  .empty code{background:#f1f4f9;border-radius:5px;padding:1px 5px;font-size:12px}
+  .empty .act{margin-top:18px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+  .empty ul{text-align:left;max-width:600px;margin:18px auto 0;padding:0;list-style:none;color:var(--ink2);font-size:12.5px;display:grid;gap:7px}
+  .empty ul li{display:flex;gap:9px;align-items:flex-start}
+  .empty ul li::before{content:"✓";color:var(--hike);font-weight:800;flex:0 0 auto}
+  .empty ul code{white-space:nowrap}
+  .foot{margin-top:26px;color:var(--muted);font-size:11.5px;text-align:center;line-height:1.7}
+  body.is-empty .kpis,body.is-empty .grid2,body.is-empty #prCard,body.is-empty #tableCard{display:none}
+
+  @media (max-width:900px){
+    .grid2{grid-template-columns:1fr}
+    .pricks{grid-template-columns:repeat(2,minmax(0,1fr))}
+  }
+  @media (max-width:720px){
+    .wrap{padding:0 13px 56px}
+    .topin{padding:9px 13px;gap:10px}
+    .seg{margin-left:0;width:100%;justify-content:space-between;background:#e8ecf3}
+    .seg button{flex:1 1 auto;justify-content:center;padding:7px 6px;font-size:12.5px}
+    .seg button .n{display:none}
+    .hero{padding:18px 0 2px}
+    .range{font-size:13.5px}
+    .kpis{grid-template-columns:1fr;gap:10px}
+    .kpi .kg{grid-template-columns:repeat(4,minmax(0,1fr))}
+    .kpi .kg strong{font-size:16px}
+    .chart{height:240px}
+    .card{padding:15px 14px 13px;border-radius:14px}
+    .pricks{grid-template-columns:1fr 1fr}
+    .prick .val{font-size:19px}
+    table.tbl th.hr,table.tbl td.hr{display:none}
+    tr.row td.nm{max-width:150px}
+  }
+  @media (max-width:430px){
+    .kpi .kg{grid-template-columns:1fr 1fr}
+    .pricks{grid-template-columns:1fr}
+    table.tbl th:nth-child(6),table.tbl td:nth-child(6){display:none}
+    .chart{height:220px}
+  }
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="topin">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">J</div>
+      <div class="bt">
+        <b>지혜코의 활동 대시보드</b>
+        <span>Strava Activity Dashboard</span>
+      </div>
+    </div>
+    <nav class="seg" id="sportSeg" aria-label="종목 필터"></nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <div class="heroline">
+      <div class="range" id="rangeLine">데이터를 불러오는 중…</div>
+      <div class="sync none" id="syncBadge"><i></i><span>동기화 확인 중</span></div>
+    </div>
+    <div class="chips" id="chips"></div>
+  </section>
+
+  <noscript><section class="card empty"><h2>자바스크립트가 꺼져 있습니다</h2><p>이 대시보드는 브라우저에서 <code>data/activities.json</code>을 읽어 그립니다. 스크립트를 켜고 다시 열어 주세요.</p></section></noscript>
+
+  <section class="card empty" id="empty" hidden>
+    <div class="emo">🛰️</div>
+    <h2>Strava 데이터 동기화 대기 중입니다</h2>
+    <p>아직 <code>data/activities.json</code>에 활동이 없습니다. GitHub Actions가 매일 새벽 5시(한국시간)에 Strava에서 활동을 받아 이 페이지에 채웁니다. 저장소 Secrets에 Strava 인증 값을 넣고 동기화를 한 번 실행하면 바로 나타납니다.</p>
+    <div class="act">
+      <a class="btn primary" id="actionsLink" href="#" target="_blank" rel="noopener">동기화 실행 화면 열기</a>
+      <a class="btn" id="repoLink" href="#" target="_blank" rel="noopener">저장소 보기</a>
+    </div>
+    <ul>
+      <li>Settings → Secrets and variables → Actions 에 <code>STRAVA_CLIENT_ID</code>, <code>STRAVA_CLIENT_SECRET</code>, <code>STRAVA_REFRESH_TOKEN</code> 을 저장합니다.</li>
+      <li>Actions → “Strava 동기화” → <b>Run workflow</b> 를 눌러 첫 동기화를 돌립니다.</li>
+      <li>동기화가 끝나면 <code>data/activities.json</code> 이 커밋되고, 이 페이지에 그래프와 기록이 나타납니다.</li>
+    </ul>
+  </section>
+
+  <section class="card empty" id="err" hidden>
+    <div class="emo">⚠️</div>
+    <h2>데이터를 읽지 못했습니다</h2>
+    <p id="errMsg">잠시 뒤 새로고침해 주세요.</p>
+  </section>
+
+  <section class="kpis" id="cards" aria-label="종목별 요약"></section>
+
+  <div class="grid2">
+    <section class="card">
+      <div class="chead">
+        <div>
+          <h2>연도별 추이</h2>
+          <p class="hint">막대를 누르면 그 해로 필터링 · 다시 누르면 해제</p>
+        </div>
+        <div class="seg small" id="metricSeg" role="group" aria-label="연도별 지표"></div>
+      </div>
+      <div class="legend" id="yearLegend"></div>
+      <div class="chartwrap">
+        <div class="chart" id="yearChart"></div>
+        <div class="tip" id="yearTip" hidden></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="chead">
+        <div>
+          <h2 id="monthTitle">월별 마일리지</h2>
+          <p class="hint" id="monthHint"></p>
+        </div>
+      </div>
+      <div class="legend" id="monthLegend"></div>
+      <div class="chartwrap">
+        <div class="chart" id="monthChart"></div>
+      </div>
+    </section>
+  </div>
+
+  <section class="card" id="prCard">
+    <div class="chead">
+      <div>
+        <h2>개인 최고 기록 · 이정표</h2>
+        <p class="hint" id="prHint">선택한 필터 안에서 데이터로 계산한 값</p>
+      </div>
+    </div>
+    <div class="pricks" id="prGrid"></div>
+  </section>
+
+  <section class="card" id="tableCard">
+    <div class="chead">
+      <div>
+        <h2>활동 기록</h2>
+        <p class="hint">열 머리글을 누르면 정렬 · 행을 누르면 상세 정보</p>
+      </div>
+    </div>
+    <div class="thead">
+      <div class="search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.2-3.2"></path></svg>
+        <input id="q" type="search" placeholder="활동명·종목 검색 (예: 트레일, 북한산, 12월)" autocomplete="off" aria-label="활동 검색">
+      </div>
+      <div class="tcount" id="tcount"></div>
+    </div>
+    <div class="twrap">
+      <table class="tbl">
+        <thead>
+          <tr>
+            <th data-k="date" scope="col">날짜</th>
+            <th data-k="type" scope="col">종목</th>
+            <th data-k="name" scope="col">활동명</th>
+            <th data-k="distance" class="num" scope="col">거리<small> km</small></th>
+            <th data-k="moving" class="num" scope="col">시간</th>
+            <th data-k="elev" class="num" scope="col">상승<small> m</small></th>
+            <th data-k="hr" class="num hr" scope="col">평균심박</th>
+            <th data-k="pace" class="num" scope="col">페이스</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+    <button class="more" id="moreBtn" hidden></button>
+  </section>
+
+  <footer class="foot">
+    Strava API로 매일 동기화한 개인 운동 기록 · <a id="repoFoot" href="#" target="_blank" rel="noopener">GitHub 저장소</a><br>
+    거리·상승고도는 m 단위 원본을 km·m로, 시간은 초 원본을 h:mm로 환산했습니다.
+  </footer>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ================= 설정 ================= */
+  const DATA_URL = 'data/activities.json';
+  const REPO = 'hejkozy/strava-activities';
+  const ACTIONS_URL = 'https://github.com/' + REPO + '/actions/workflows/sync-strava.yml';
+  const REPO_URL = 'https://github.com/' + REPO;
+  const PAGE_SIZE = 60;
+
+  const GROUP_ORDER = ['run', 'hike', 'other'];
+  const GROUPS = {
+    run:   { label: '러닝',       emoji: '🏃', color: '#ef5b2a', types: ['Run', 'TrailRun', 'VirtualRun'] },
+    hike:  { label: '하이킹·등산', emoji: '🥾', color: '#0f9d76', types: ['Hike', 'Walk', 'Snowshoe'] },
+    other: { label: '기타',       emoji: '🏋️', color: '#8b95a8', types: [] }
+  };
+
+  const TYPE_KO = {
+    Run: '러닝', TrailRun: '트레일 러닝', VirtualRun: '가상 러닝',
+    Hike: '하이킹', Walk: '걷기', Snowshoe: '스노슈',
+    Ride: '라이딩', VirtualRide: '가상 라이딩', EBikeRide: 'E바이크', GravelRide: '그래블',
+    MountainBikeRide: 'MTB', EMountainBikeRide: 'E-MTB',
+    Swim: '수영', Rowing: '로잉', VirtualRow: '가상 로잉', Kayaking: '카약', Canoeing: '카누',
+    StandUpPaddling: 'SUP', Surfing: '서핑', Windsurf: '윈드서핑', Sail: '세일링',
+    WeightTraining: '웨이트', Workout: '운동', Yoga: '요가', Pilates: '필라테스',
+    Elliptical: '일립티컬', StairStepper: '계단 오르기', Crossfit: '크로스핏',
+    HighIntensityIntervalTraining: 'HIIT', PhysicalTherapy: '물리치료',
+    RockClimbing: '클라이밍', IceSkate: '아이스스케이트', InlineSkate: '인라인', RollerSki: '롤러스키',
+    Skateboard: '스케이트보드', Soccer: '축구', Tennis: '테니스', Badminton: '배드민턴', Golf: '골프',
+    Squash: '스쿼시', TableTennis: '탁구', Volleyball: '배구', Basketball: '농구', Pickleball: '피클볼',
+    Skiing: '스키', AlpineSki: '알파인 스키', BackcountrySki: '백컨트리 스키', NordicSki: '노르딕 스키',
+    Snowboard: '스노보드', Handcycle: '핸드사이클', Wheelchair: '휠체어', Dance: '댄스',
+    MartialArts: '무술', Boxing: '복싱', Gymnastics: '체조', Orienteering: '오리엔티어링'
+  };
+
+  const METRICS = {
+    dist:  { label: '거리', unit: 'km', dec: 1, of: a => a.distance / 1000 },
+    time:  { label: '시간', unit: 'h',  dec: 1, of: a => a.moving / 3600 },
+    count: { label: '횟수', unit: '회', dec: 0, of: () => 1 },
+    elev:  { label: '상승', unit: 'm',  dec: 0, of: a => a.elev }
+  };
+
+  const WEEKDAY = ['일', '월', '화', '수', '목', '금', '토'];
+  const $ = (s, r = document) => r.querySelector(s);
+
+  /* ================= 상태 ================= */
+  const state = { sport: 'all', year: null, metric: 'dist', q: '', sortKey: 'date', sortDir: 'desc', limit: PAGE_SIZE };
+  let ALL = [];
+  let META = { synced_at: null, athlete: null };
+
+  /* ================= 유틸 ================= */
+  const isNum = v => typeof v === 'number' && isFinite(v);
+  const num = (v, d) => (isNum(v) ? v : (typeof v === 'string' && v.trim() !== '' && isFinite(+v) ? +v : d));
+
+  function fmt(v, d) {
+    if (v == null || !isFinite(v)) return '—';
+    return v.toLocaleString('ko-KR', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 });
+  }
+  const km1 = m => fmt(m / 1000, 1);
+
+  function durText(s) {
+    if (!s || s <= 0) return '—';
+    const h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60);
+    if (h > 0) return m > 0 ? h + '시간 ' + m + '분' : h + '시간';
+    return m + '분';
+  }
+  function clockText(s) {
+    if (!s || s <= 0) return '—';
+    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = Math.floor(s % 60);
+    return (h > 0 ? h + ':' + String(m).padStart(2, '0') : String(m)) + ':' + String(sec).padStart(2, '0');
+  }
+  function paceText(a) {
+    if (!(a.distance > 0 && a.moving > 0)) return '—';
+    if (a.group === 'other') {
+      if (/Ride|Bike/i.test(a.type)) return fmt((a.distance / 1000) / (a.moving / 3600), 1) + ' km/h';
+      return '—';
+    }
+    const spk = a.moving / (a.distance / 1000);
+    let mm = Math.floor(spk / 60), ss = Math.round(spk - mm * 60);
+    if (ss === 60) { mm += 1; ss = 0; }
+    return mm + "'" + String(ss).padStart(2, '0') + '"';
+  }
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  function groupOf(type) {
+    if (GROUPS.run.types.indexOf(type) >= 0) return 'run';
+    if (GROUPS.hike.types.indexOf(type) >= 0) return 'hike';
+    return 'other';
+  }
+
+  /* ================= 데이터 정규화 ================= */
+  const ISO_RE = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/;
+
+  function normalize(raw) {
+    const type = raw.sport_type || raw.type || 'Workout';
+    const group = groupOf(type);
+    const iso = String(raw.start_date_local || raw.start_date || raw.date || '');
+    const m = ISO_RE.exec(iso);
+    const year = m ? +m[1] : null, month = m ? +m[2] : null, day = m ? +m[3] : null;
+    const hh = m && m[4] ? +m[4] : 0, mi = m && m[5] ? +m[5] : 0;
+    const ts = m ? Date.UTC(year, month - 1, day, hh, mi) : 0;
+    const moving = num(raw.moving_time, 0);
+    const distance = num(raw.distance, 0);
+    return {
+      id: String(raw.id != null ? raw.id : ts + '|' + (raw.name || '')),
+      name: raw.name || '제목 없는 활동',
+      type: type,
+      typeKo: TYPE_KO[type] || type,
+      group: group,
+      year: year, month: month, day: day, ts: ts,
+      dateText: m ? year + '.' + String(month).padStart(2, '0') + '.' + String(day).padStart(2, '0') : '—',
+      weekday: m ? WEEKDAY[new Date(Date.UTC(year, month - 1, day)).getUTCDay()] : '',
+      distance: distance,
+      moving: moving,
+      elapsed: num(raw.elapsed_time, 0),
+      elev: num(raw.total_elevation_gain, 0),
+      avgHr: num(raw.average_heartrate, null),
+      maxHr: num(raw.max_heartrate, null),
+      calories: num(raw.calories, null),
+      avgSpeed: num(raw.average_speed, null),
+      maxSpeed: num(raw.max_speed, null),
+      prCount: num(raw.pr_count, 0),
+      achievements: num(raw.achievement_count, 0),
+      kudos: num(raw.kudos_count, 0),
+      trainer: !!raw.trainer,
+      url: raw.id != null ? 'https://www.strava.com/activities/' + raw.id : null
+    };
+  }
+
+  /* ================= 필터 ================= */
+  function passSport(a) { return state.sport === 'all' || a.group === state.sport; }
+  function passYear(a) { return !state.year || a.year === state.year; }
+  function scoped() { return ALL.filter(a => passYear(a) && passSport(a)); }
+
+  /* ================= 헤더 ================= */
+  function renderHeader() {
+    const seg = $('#sportSeg');
+    const counts = { all: ALL.length, run: 0, hike: 0, other: 0 };
+    ALL.forEach(a => { counts[a.group] += 1; });
+    const items = [{ k: 'all', label: '전체', emoji: '◎' }].concat(GROUP_ORDER.map(g => ({ k: g, label: GROUPS[g].label, emoji: GROUPS[g].emoji })));
+    seg.innerHTML = items.map(it =>
+      '<button type="button" data-sport="' + it.k + '" class="' + (state.sport === it.k ? 'on' : '') + '" aria-pressed="' + (state.sport === it.k) + '">' +
+      '<span aria-hidden="true">' + it.emoji + '</span>' + it.label +
+      (it.k === 'all' ? '' : ' <span class="n">' + fmt(counts[it.k], 0) + '</span>') + '</button>'
+    ).join('');
+
+    const line = $('#rangeLine');
+    if (!ALL.length) {
+      line.textContent = '아직 활동 데이터가 없습니다';
+    } else {
+      const dates = ALL.map(a => a.ts).sort((a, b) => a - b);
+      const first = ALL.find(a => a.ts === dates[0]), last = ALL.find(a => a.ts === dates[dates.length - 1]);
+      const span = monthsBetween(dates[0], dates[dates.length - 1]);
+      line.innerHTML = '<b>' + first.dateText + '</b> – <b>' + last.dateText + '</b>' +
+        '<span class="sep">·</span>' + span +
+        '<span class="sep">·</span>총 <b>' + fmt(ALL.length, 0) + '건</b>';
+    }
+
+    const badge = $('#syncBadge');
+    const synced = META.synced_at;
+    if (!synced) {
+      badge.className = 'sync none';
+      badge.innerHTML = '<i></i><span>아직 동기화 전</span>';
+    } else {
+      const t = syncText(synced);
+      const ageH = (Date.now() - new Date(synced).getTime()) / 36e5;
+      const stale = isFinite(ageH) && ageH > 48;
+      badge.className = 'sync' + (stale ? ' stale' : '');
+      badge.innerHTML = '<i></i><span>마지막 동기화 ' + t + '</span>';
+    }
+
+    const chips = $('#chips');
+    let html = '';
+    if (state.year) html += '<span class="chip">' + state.year + '년<button type="button" data-clear="year" aria-label="연도 필터 해제">✕</button></span>';
+    const filtered = scoped().length;
+    if (state.year || state.sport !== 'all') html += '<span class="chip">' + fmt(filtered, 0) + '건 표시 중<button type="button" data-clear="all" aria-label="필터 초기화">✕</button></span>';
+    chips.innerHTML = html;
+    chips.hidden = html === '';
+  }
+
+  function syncText(iso) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/.exec(String(iso));
+    if (!m) return String(iso);
+    return m[1] + '.' + m[2] + '.' + m[3] + ' ' + m[4] + ':' + m[5] + ' KST';
+  }
+
+  function monthsBetween(a, b) {
+    const d = new Date(b) - new Date(a);
+    const months = Math.round(d / (30.44 * 864e5));
+    if (months < 1) return '한 달';
+    const y = Math.floor(months / 12), m = months % 12;
+    if (y && m) return y + '년 ' + m + '개월';
+    if (y) return y + '년';
+    return m + '개월';
+  }
+
+  /* ================= KPI 카드 ================= */
+  function renderCards() {
+    const host = $('#cards');
+    const base = ALL.filter(passYear);
+    host.innerHTML = GROUP_ORDER.map(g => {
+      const list = base.filter(a => a.group === g);
+      const dist = list.reduce((s, a) => s + a.distance, 0);
+      const moving = list.reduce((s, a) => s + a.moving, 0);
+      const elev = list.reduce((s, a) => s + a.elev, 0);
+      const on = state.sport === g ? ' on' : (state.sport === 'all' ? '' : ' dim');
+      return '<article class="kpi' + on + '" style="--c:' + GROUPS[g].color + '">' +
+        '<div class="kh"><span class="ke" aria-hidden="true">' + GROUPS[g].emoji + '</span><b>' + GROUPS[g].label + '</b>' +
+        '<span class="kc">' + fmt(list.length, 0) + '회</span></div>' +
+        '<div class="kg">' +
+        '<div><span>거리</span><strong>' + km1(dist) + '<em>km</em></strong></div>' +
+        '<div><span>시간</span><strong>' + (moving ? fmt(moving / 3600, 1) : '—') + '<em>h</em></strong></div>' +
+        '<div><span>상승고도</span><strong>' + (elev ? fmt(Math.round(elev), 0) : '—') + '<em>m</em></strong></div>' +
+        '<div><span>평균 거리</span><strong>' + (list.length ? fmt(dist / list.length / 1000, 1) : '—') + '<em>km</em></strong></div>' +
+        '</div></article>';
+    }).join('');
+  }
+
+  /* ================= SVG 차트 공통 ================= */
+  const NS = 'http://www.w3.org/2000/svg';
+  function svgEl(tag, attrs, text) {
+    const n = document.createElementNS(NS, tag);
+    if (attrs) for (const k in attrs) if (attrs[k] != null) n.setAttribute(k, attrs[k]);
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  function niceMax(v) {
+    if (!(v > 0)) return 1;
+    const e = Math.pow(10, Math.floor(Math.log10(v)));
+    const n = v / e;
+    const f = n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10;
+    return f * e;
+  }
+  function barPath(x, y, w, h, r) {
+    if (h <= 0) return '';
+    r = Math.min(r, w / 2, h);
+    return 'M' + x + ',' + (y + h) + 'V' + (y + r) + 'Q' + x + ',' + y + ' ' + (x + r) + ',' + y +
+      'H' + (x + w - r) + 'Q' + (x + w) + ',' + y + ' ' + (x + w) + ',' + (y + r) + 'V' + (y + h) + 'Z';
+  }
+  function axisLabel(v, metric) {
+    if (metric === 'count') return fmt(Math.round(v), 0);
+    if (metric === 'elev') return fmt(Math.round(v), 0);
+    return fmt(v, v >= 100 ? 0 : 1);
+  }
+  function legendHTML(groups) {
+    return groups.map(g => '<span><i style="--c:' + GROUPS[g].color + '"></i>' + GROUPS[g].label + '</span>').join('') +
+      '<span style="color:#a6b0be">' + (state.metric === 'count' ? '단위: 회' : state.metric === 'elev' ? '단위: m' : state.metric === 'time' ? '단위: 시간' : '단위: km') + '</span>';
+  }
+
+  /* ================= 연도별 차트 ================= */
+  function renderYearChart() {
+    const host = $('#yearChart');
+    const tip = $('#yearTip');
+    host.innerHTML = '';
+    tip.hidden = true;
+
+    const groups = state.sport === 'all' ? GROUP_ORDER : [state.sport];
+    $('#yearLegend').innerHTML = legendHTML(groups);
+
+    const withData = ALL.filter(a => a.year != null);
+    if (!withData.length) { host.innerHTML = '<p class="hint" style="padding:36px 0;text-align:center">표시할 활동이 없습니다</p>'; return; }
+
+    const years = Array.from(new Set(withData.map(a => a.year))).sort((a, b) => a - b);
+    const data = withData.filter(passSport);
+    const metric = METRICS[state.metric];
+    const yard = new Map();
+    years.forEach(y => yard.set(y, { run: 0, hike: 0, other: 0 }));
+    data.forEach(a => {
+      const v = metric.of(a);
+      if (isFinite(v) && v > 0) yard.get(a.year)[a.group] += v;
+    });
+
+    const W = Math.max(host.clientWidth || 520, 280);
+    const H = host.clientHeight || 290;
+    const pad = { t: 16, r: 10, b: 32, l: 44 };
+    const iw = W - pad.l - pad.r, ih = H - pad.t - pad.b;
+    const step = iw / years.length;
+    const bw = Math.max(5, Math.min(38, step * 0.62));
+    const totals = years.map(y => groups.reduce((s, g) => s + yard.get(y)[g], 0));
+    const max = niceMax(Math.max.apply(null, totals.concat([1])));
+    const svg = svgEl('svg', { viewBox: '0 0 ' + W + ' ' + H, width: W, height: H, role: 'img', 'aria-label': '연도별 ' + metric.label + ' 추이 막대 그래프' });
+
+    for (let i = 0; i <= 4; i++) {
+      const v = max * i / 4;
+      const y = pad.t + ih - (ih * i / 4);
+      svg.appendChild(svgEl('line', { x1: pad.l, x2: pad.l + iw, y1: y, y2: y, class: i === 0 ? 'base-line' : 'grid-line' }));
+      svg.appendChild(svgEl('text', { x: pad.l - 8, y: y + 3.5, 'text-anchor': 'end', class: 'axis' }, axisLabel(v, state.metric)));
+    }
+
+    years.forEach((year, i) => {
+      const x0 = pad.l + step * i;
+      const cx = x0 + step / 2;
+      const sel = state.year === year;
+      if (sel) svg.appendChild(svgEl('rect', { x: x0 + 1, y: pad.t, width: Math.max(step - 2, 2), height: ih, rx: 7, class: 'colsel' }));
+
+      const rec = yard.get(year);
+      let acc = 0;
+      const segs = groups.filter(g => rec[g] > 0);
+      segs.forEach((g, si) => {
+        const h = ih * (rec[g] / max);
+        const y = pad.t + ih - acc - h;
+        acc += h;
+        const isTop = si === segs.length - 1;
+        const path = svgEl('path', {
+          d: barPath(cx - bw / 2, y, bw, h, isTop ? 3.5 : 0),
+          fill: GROUPS[g].color,
+          class: 'bar' + (state.year && !sel ? ' dimmed' : '')
+        });
+        svg.appendChild(path);
+      });
+
+      if (step >= 22 || i % Math.ceil(28 / step) === 0 || i === years.length - 1) {
+        svg.appendChild(svgEl('text', { x: cx, y: pad.t + ih + 18, 'text-anchor': 'middle', class: 'ylab' + (sel ? ' on' : '') },
+          step < 30 ? "'" + String(year).slice(2) : String(year)));
+      }
+
+      const hit = svgEl('rect', { x: x0, y: pad.t, width: Math.max(step, 2), height: ih, class: 'colhit', 'data-year': year, tabindex: '-1' });
+      hit.addEventListener('mouseenter', () => showYearTip(tip, host, year, cx, pad.t + ih - acc, rec, groups, totals[years.indexOf(year)], step, W));
+      hit.addEventListener('mousemove', () => showYearTip(tip, host, year, cx, pad.t + ih - acc, rec, groups, totals[years.indexOf(year)], step, W));
+      hit.addEventListener('mouseleave', () => { tip.hidden = true; });
+      hit.addEventListener('click', () => { state.year = state.year === year ? null : year; state.limit = PAGE_SIZE; renderAll(); });
+      svg.appendChild(hit);
+    });
+
+    host.appendChild(svg);
+  }
+
+  function showYearTip(tip, host, year, cx, topY, rec, groups, total, step, W) {
+    const metric = METRICS[state.metric];
+    const rows = groups.filter(g => rec[g] > 0).map(g =>
+      '<div class="r"><span><i style="--c:' + GROUPS[g].color + '"></i>' + GROUPS[g].label + '</span><em>' + fmt(rec[g], metric.dec) + ' ' + metric.unit + '</em></div>'
+    ).join('');
+    tip.innerHTML = '<b>' + year + '년</b>' + (rows || '<div class="r"><span>기록 없음</span></div>') +
+      (groups.length > 1 && total > 0 ? '<div class="tot"><span>합계</span><span>' + fmt(total, metric.dec) + ' ' + metric.unit + '</span></div>' : '');
+    tip.hidden = false;
+    const left = Math.min(Math.max(cx, 70), W - 70);
+    tip.style.left = left + 'px';
+    tip.style.top = Math.max(topY, 48) + 'px';
+  }
+
+  /* ================= 월별 차트 ================= */
+  function renderMonthChart() {
+    const host = $('#monthChart');
+    host.innerHTML = '';
+    const hasData = ALL.filter(a => a.year != null);
+    if (!hasData.length) { host.innerHTML = '<p class="hint" style="padding:36px 0;text-align:center">표시할 활동이 없습니다</p>'; return; }
+
+    const yearsWithData = Array.from(new Set(hasData.map(a => a.year))).sort((a, b) => a - b);
+    const year = state.year || yearsWithData[yearsWithData.length - 1];
+    const groups = state.sport === 'all' ? GROUP_ORDER : [state.sport];
+    $('#monthTitle').textContent = year + '년 월별 마일리지';
+    $('#monthHint').textContent = state.year ? '연도 필터에 맞춘 12개월' : '가장 최근 연도 · 연도 막대를 누르면 그 해로 바뀝니다';
+    $('#monthLegend').innerHTML = legendHTML(groups);
+
+    const data = hasData.filter(a => a.year === year && passSport(a));
+    const buckets = Array.from({ length: 12 }, () => ({ run: 0, hike: 0, other: 0, count: 0 }));
+    data.forEach(a => {
+      const b = buckets[a.month - 1];
+      if (!b) return;
+      b[a.group] += a.distance / 1000;
+      b.count += 1;
+    });
+
+    const W = Math.max(host.clientWidth || 420, 260);
+    const H = host.clientHeight || 290;
+    const pad = { t: 16, r: 10, b: 32, l: 44 };
+    const iw = W - pad.l - pad.r, ih = H - pad.t - pad.b;
+    const step = iw / 12;
+    const bw = Math.max(5, Math.min(30, step * 0.62));
+    const totals = buckets.map(b => groups.reduce((s, g) => s + b[g], 0));
+    const max = niceMax(Math.max.apply(null, totals.concat([1])));
+    const svg = svgEl('svg', { viewBox: '0 0 ' + W + ' ' + H, width: W, height: H, role: 'img', 'aria-label': year + '년 월별 거리 막대 그래프' });
+
+    for (let i = 0; i <= 4; i++) {
+      const v = max * i / 4;
+      const y = pad.t + ih - (ih * i / 4);
+      svg.appendChild(svgEl('line', { x1: pad.l, x2: pad.l + iw, y1: y, y2: y, class: i === 0 ? 'base-line' : 'grid-line' }));
+      svg.appendChild(svgEl('text', { x: pad.l - 8, y: y + 3.5, 'text-anchor': 'end', class: 'axis' }, axisLabel(v, 'dist')));
+    }
+
+    buckets.forEach((b, mi) => {
+      const cx = pad.l + step * (mi + 0.5);
+      let acc = 0;
+      const segs = groups.filter(g => b[g] > 0);
+      segs.forEach((g, si) => {
+        const h = ih * (b[g] / max);
+        const y = pad.t + ih - acc - h;
+        acc += h;
+        svg.appendChild(svgEl('path', {
+          d: barPath(cx - bw / 2, y, bw, h, si === segs.length - 1 ? 3.5 : 0),
+          fill: GROUPS[g].color, class: 'bar'
+        }));
+      });
+      if (step >= 26 || mi % 2 === 0) {
+        svg.appendChild(svgEl('text', { x: cx, y: pad.t + ih + 18, 'text-anchor': 'middle', class: 'axis' }, (mi + 1) + (step >= 34 ? '월' : '')));
+      }
+    });
+
+    host.appendChild(svg);
+  }
+
+  /* ================= 개인 최고 기록 ================= */
+  function renderPRs() {
+    const list = scoped();
+    const grid = $('#prGrid');
+    $('#prHint').textContent = (state.year || state.sport !== 'all') ? '선택한 필터(' + fmt(list.length, 0) + '건) 안에서 계산한 값' : '전체 ' + fmt(list.length, 0) + '건에서 계산한 값';
+    if (!list.length) { grid.innerHTML = '<p class="hint">조건에 맞는 활동이 없습니다.</p>'; return; }
+
+    const byDist = list.filter(a => a.distance > 0);
+    const byElev = list.filter(a => a.elev > 0);
+    const foot = list.filter(a => a.group !== 'other' && a.distance >= 3000 && a.moving > 0);
+    const longest = byDist.slice().sort((a, b) => b.distance - a.distance)[0];
+    const climb = byElev.slice().sort((a, b) => b.elev - a.elev)[0];
+    const fastest = foot.slice().sort((a, b) => (a.moving / a.distance) - (b.moving / b.distance))[0];
+    const longestTime = list.slice().sort((a, b) => b.moving - a.moving)[0];
+    const totalDist = list.reduce((s, a) => s + a.distance, 0);
+    const totalElev = list.reduce((s, a) => s + a.elev, 0);
+
+    const tile = (lab, val, unit, who, when) =>
+      '<div class="prick"><div class="lab">' + lab + '</div><div class="val">' + val + (unit ? '<em>' + unit + '</em>' : '') + '</div>' +
+      '<div class="who">' + esc(who) + (when ? ' <span>· ' + when + '</span>' : '') + '</div></div>';
+
+    grid.innerHTML = [
+      tile('🏅 최장 거리', longest ? km1(longest.distance) : '—', 'km', longest ? longest.name : '—', longest ? longest.dateText : ''),
+      tile('⛰ 최다 상승고도', climb ? fmt(Math.round(climb.elev), 0) : '—', 'm', climb ? climb.name : '—', climb ? climb.dateText : ''),
+      tile('⚡ 최고 페이스', fastest ? paceText(fastest) : '—', '/km', fastest ? fastest.name + ' · ' + km1(fastest.distance) + 'km' : '3km 이상 러닝 기준', fastest ? fastest.dateText : ''),
+      tile('⏱ 최장 소요 시간', longestTime ? durText(longestTime.moving) : '—', '', longestTime ? longestTime.name : '—', longestTime ? longestTime.dateText : ''),
+      tile('📏 누적 거리', fmt(totalDist / 1000, 1), 'km', fmt(list.length, 0) + '건 합계', ''),
+      tile('🧗 누적 상승고도', fmt(Math.round(totalElev), 0), 'm', '에베레스트 ' + fmt(totalElev / 8848, 1) + '회분', '')
+    ].join('');
+  }
+
+  /* ================= 활동 표 ================= */
+  function sortValue(a, k) {
+    switch (k) {
+      case 'date': return a.ts;
+      case 'type': return a.group + a.typeKo;
+      case 'name': return a.name.toLowerCase();
+      case 'distance': return a.distance;
+      case 'moving': return a.moving;
+      case 'elev': return a.elev;
+      case 'hr': return a.avgHr == null ? -1 : a.avgHr;
+      case 'pace': return a.distance > 0 && a.moving > 0 ? a.moving / a.distance : Infinity;
+      default: return a.ts;
+    }
+  }
+
+  function tableRows() {
+    const q = state.q.trim().toLowerCase();
+    let rows = scoped();
+    if (q) {
+      rows = rows.filter(a => {
+        const hay = (a.name + ' ' + a.typeKo + ' ' + a.type + ' ' + GROUPS[a.group].label + ' ' + a.dateText + ' ' + a.year + '년 ' + a.month + '월').toLowerCase();
+        return hay.indexOf(q) >= 0;
+      });
+    }
+    const dir = state.sortDir === 'asc' ? 1 : -1;
+    const k = state.sortKey;
+    rows = rows.slice().sort((a, b) => {
+      const va = sortValue(a, k), vb = sortValue(b, k);
+      if (va < vb) return -1 * dir;
+      if (va > vb) return 1 * dir;
+      return b.ts - a.ts;
+    });
+    return rows;
+  }
+
+  function detailHTML(a) {
+    const f = (lab, val, unit) => '<div class="f"><span>' + lab + '</span><b>' + val + (unit ? '<em>' + unit + '</em>' : '') + '</b></div>';
+    let html = '<div class="det">';
+    html += f('최대 심박', a.maxHr ? fmt(Math.round(a.maxHr), 0) : '—', a.maxHr ? 'bpm' : '');
+    html += f('칼로리', a.calories ? fmt(Math.round(a.calories), 0) : '—', a.calories ? 'kcal' : '');
+    html += f('경과 시간', clockText(a.elapsed), '');
+    html += f('이동 시간', clockText(a.moving), '');
+    html += f('평균 속도', a.avgSpeed ? fmt(a.avgSpeed * 3.6, 1) : '—', a.avgSpeed ? 'km/h' : '');
+    html += f('최고 속도', a.maxSpeed ? fmt(a.maxSpeed * 3.6, 1) : '—', a.maxSpeed ? 'km/h' : '');
+    html += f('PR · 업적', fmt(a.prCount, 0) + ' · ' + fmt(a.achievements, 0), '');
+    html += f('좋아요', fmt(a.kudos, 0), '');
+    html += '<div class="act">';
+    if (a.url) html += '<a class="btn primary" href="' + a.url + '" target="_blank" rel="noopener">Strava에서 보기 ↗</a>';
+    if (a.trainer) html += '<span class="btn" style="cursor:default">실내 기록</span>';
+    html += '</div></div>';
+    return html;
+  }
+
+  const openIds = new Set();
+
+  function renderTable() {
+    const rows = tableRows();
+    const tbody = $('#tbody');
+    const show = rows.slice(0, state.limit);
+    const frag = document.createDocumentFragment();
+
+    if (!rows.length) {
+      const tr = document.createElement('tr');
+      tr.innerHTML = '<td colspan="8" style="text-align:center;color:#8792a2;padding:34px 10px">' +
+        (ALL.length ? '검색·필터 조건에 맞는 활동이 없습니다.' : '아직 활동이 없습니다.') + '</td>';
+      frag.appendChild(tr);
+    }
+
+    show.forEach(a => {
+      const tr = document.createElement('tr');
+      tr.className = 'row' + (openIds.has(a.id) ? ' open' : '');
+      tr.dataset.id = a.id;
+      tr.tabIndex = 0;
+      tr.setAttribute('aria-expanded', openIds.has(a.id) ? 'true' : 'false');
+      tr.innerHTML =
+        '<td class="c-date"><span class="d">' + a.dateText + '</span><span class="w">' + a.weekday + '</span></td>' +
+        '<td><span class="pill" style="--c:' + GROUPS[a.group].color + '">' + esc(a.typeKo) + '</span></td>' +
+        '<td class="nm" title="' + esc(a.name) + '">' + esc(a.name) + '</td>' +
+        '<td class="num">' + (a.distance > 0 ? km1(a.distance) : '—') + '</td>' +
+        '<td class="num">' + clockText(a.moving) + '</td>' +
+        '<td class="num">' + (a.elev > 0 ? fmt(Math.round(a.elev), 0) : '—') + '</td>' +
+        '<td class="num hr">' + (a.avgHr ? fmt(Math.round(a.avgHr), 0) : '—') + '</td>' +
+        '<td class="num">' + paceText(a) + '</td>';
+
+      const det = document.createElement('tr');
+      det.className = 'detail';
+      det.hidden = !openIds.has(a.id);
+      det.innerHTML = '<td colspan="8">' + detailHTML(a) + '</td>';
+      tr._detail = det;
+      frag.appendChild(tr);
+      frag.appendChild(det);
+    });
+
+    tbody.innerHTML = '';
+    tbody.appendChild(frag);
+
+    const hidden = rows.length - show.length;
+    const more = $('#moreBtn');
+    more.hidden = hidden <= 0;
+    more.textContent = '더 보기 (' + fmt(hidden, 0) + '건 남음)';
+    $('#tcount').textContent = rows.length
+      ? fmt(rows.length, 0) + '건' + (hidden > 0 ? ' · ' + fmt(show.length, 0) + '건 표시' : '')
+      : '';
+
+    $$('#tableCard th[data-k]').forEach(th => {
+      if (th.dataset.k === state.sortKey) th.setAttribute('aria-sort', state.sortDir === 'asc' ? 'ascending' : 'descending');
+      else th.removeAttribute('aria-sort');
+    });
+  }
+
+  function $$(s, r = document) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+
+  /* ================= 이벤트 ================= */
+  function bind() {
+    $('#sportSeg').addEventListener('click', e => {
+      const b = e.target.closest('button[data-sport]');
+      if (!b) return;
+      state.sport = b.dataset.sport;
+      state.limit = PAGE_SIZE;
+      renderAll();
+    });
+
+    $('#chips').addEventListener('click', e => {
+      const b = e.target.closest('button[data-clear]');
+      if (!b) return;
+      if (b.dataset.clear === 'year') state.year = null;
+      else { state.year = null; state.sport = 'all'; state.q = ''; $('#q').value = ''; }
+      state.limit = PAGE_SIZE;
+      renderAll();
+    });
+
+    $('#metricSeg').addEventListener('click', e => {
+      const b = e.target.closest('button[data-metric]');
+      if (!b) return;
+      state.metric = b.dataset.metric;
+      syncMetricSeg();
+      renderYearChart();
+    });
+
+    $('#q').addEventListener('input', e => {
+      state.q = e.target.value;
+      state.limit = PAGE_SIZE;
+      renderTable();
+    });
+
+    $('#moreBtn').addEventListener('click', () => {
+      state.limit += PAGE_SIZE;
+      renderTable();
+    });
+
+    $('#tableCard').addEventListener('click', e => {
+      const th = e.target.closest('th[data-k]');
+      if (th) {
+        const k = th.dataset.k;
+        if (state.sortKey === k) state.sortDir = state.sortDir === 'asc' ? 'desc' : 'asc';
+        else { state.sortKey = k; state.sortDir = k === 'name' || k === 'type' ? 'asc' : 'desc'; }
+        renderTable();
+        return;
+      }
+      const tr = e.target.closest('tr.row');
+      if (tr) toggleRow(tr);
+    });
+
+    $('#tableCard').addEventListener('keydown', e => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      const tr = e.target.closest('tr.row');
+      if (!tr) return;
+      e.preventDefault();
+      toggleRow(tr);
+    });
+
+    let rt;
+    window.addEventListener('resize', () => {
+      clearTimeout(rt);
+      rt = setTimeout(() => { renderYearChart(); renderMonthChart(); }, 140);
+    });
+  }
+
+  function toggleRow(tr) {
+    const det = tr._detail;
+    if (!det) return;
+    const id = tr.dataset.id;
+    const open = det.hidden;
+    det.hidden = !open;
+    tr.classList.toggle('open', open);
+    tr.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (open) openIds.add(id); else openIds.delete(id);
+  }
+
+  function syncMetricSeg() {
+    $('#metricSeg').innerHTML = Object.keys(METRICS).map(k =>
+      '<button type="button" data-metric="' + k + '" class="' + (state.metric === k ? 'on' : '') + '" aria-pressed="' + (state.metric === k) + '">' + METRICS[k].label + '</button>'
+    ).join('');
+  }
+
+  /* ================= 렌더 ================= */
+  function renderAll() {
+    document.body.classList.toggle('is-empty', ALL.length === 0);
+    $('#empty').hidden = ALL.length > 0;
+    renderHeader();
+    renderCards();
+    if (ALL.length) {
+      renderYearChart();
+      renderMonthChart();
+      renderPRs();
+      renderTable();
+    }
+  }
+
+  /* ================= 시작 ================= */
+  function boot() {
+    $('#actionsLink').href = ACTIONS_URL;
+    $('#repoLink').href = REPO_URL;
+    $('#repoFoot').href = REPO_URL;
+    syncMetricSeg();
+    bind();
+
+    fetch(DATA_URL, { cache: 'no-cache' })
+      .then(res => {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      })
+      .then(json => {
+        META.synced_at = json && json.synced_at ? json.synced_at : null;
+        META.athlete = json && json.athlete ? json.athlete : null;
+        const arr = json && Array.isArray(json.activities) ? json.activities : [];
+        ALL = arr.map(normalize).filter(a => a.year != null);
+        renderAll();
+      })
+      .catch(err => {
+        const box = $('#err');
+        box.hidden = false;
+        document.body.classList.add('is-empty');
+        $('#errMsg').textContent = 'data/activities.json 을 불러오지 못했습니다 (' + (err && err.message ? err.message : '알 수 없는 오류') +
+          '). 파일이 저장소에 있는지, 잠시 뒤 새로고침해 보세요.';
+        $('#syncBadge').className = 'sync none';
+        $('#syncBadge').innerHTML = '<i></i><span>동기화 상태 확인 불가</span>';
+        $('#rangeLine').textContent = '데이터 없음';
+      });
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();
+</script>
+</body>
+</html>
