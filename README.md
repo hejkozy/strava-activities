@@ -5,7 +5,24 @@ Strava 활동을 매일 자동으로 받아 한 장짜리 대시보드로 보여
 - 대시보드: **https://hejkozy.github.io/strava-activities/**
 - 데이터: `data/activities.json` (Strava API `/athlete/activities` 응답에서 필요한 필드만)
 - 동기화: `.github/workflows/sync-strava.yml` — 매일 05:00 KST + 수동 실행
+  (지금은 `ci/sync-strava.yml` 에 같은 내용이 있습니다 — 아래 “워크플로 파일 켜기” 참고)
 - 스크립트: `scripts/sync_strava.py` (파이썬 표준 라이브러리만 사용)
+
+## 워크플로 파일 켜기
+
+워크플로 파일은 GitHub App 권한(`workflows`)이 없으면 푸시할 수 없어서, 내용을 `ci/sync-strava.yml` 에 두었습니다.
+아래 둘 중 하나로 `.github/workflows/sync-strava.yml` 자리에 옮기면 매일 자동 동기화가 시작됩니다.
+
+- **Pickle GitHub App 에 Workflows 권한을 주고** 파일을 옮기기: GitHub → Settings → Applications → Pickle →
+  Repository permissions 에서 **Workflows: Read and write** 로 바꾼 뒤, 저장소에서 아래를 실행합니다.
+
+  ```bash
+  mkdir -p .github/workflows && git mv ci/sync-strava.yml .github/workflows/sync-strava.yml
+  git commit -m "ci: Strava 동기화 워크플로 활성화" && git push
+  ```
+
+- **웹에서 직접 만들기**: GitHub 저장소에서 **Add file → Create new file**, 이름에
+  `.github/workflows/sync-strava.yml` 을 입력하고 `ci/sync-strava.yml` 내용을 붙여 넣은 뒤 Commit 합니다.
 
 ## 처음 한 번만 하면 되는 설정
 
