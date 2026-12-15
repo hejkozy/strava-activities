@@ -22,6 +22,22 @@ Garmin Connect 활동을 매일 자동으로 받아 한 장짜리 대시보드�
 활동 목록 한 건에 거리·이동시간·상승고도·평균/최대 심박·케이던스·칼로리·훈련 효과가 모두 들어 있어
 활동별 상세 조회 없이 대시보드를 채웁니다.
 
+## 워크플로 파일 켜기
+
+워크플로 파일은 GitHub App 권한(`workflows`)이 없으면 푸시할 수 없어서, 내용을 `ci/sync-garmin.yml` 에 두었습니다.
+아래 둘 중 하나로 `.github/workflows/sync-garmin.yml` 자리에 옮기면 매일 자동 동기화가 시작됩니다.
+
+- **Pickle GitHub App 에 Workflows 권한을 주고** 파일을 옮기기: GitHub → Settings → Applications → Pickle →
+  Repository permissions 에서 **Workflows: Read and write** 로 바꾼 뒤(설치 화면에 뜨는 승인 버튼까지), 아래를 실행합니다.
+
+  ```bash
+  mkdir -p .github/workflows && git mv ci/sync-garmin.yml .github/workflows/sync-garmin.yml
+  git commit -m "ci: Garmin 동기화 워크플로 활성화" && git push
+  ```
+
+- **웹에서 직접 만들기**: GitHub 저장소에서 **Add file → Create new file**, 이름에
+  `.github/workflows/sync-garmin.yml` 을 입력하고 `ci/sync-garmin.yml` 내용을 붙여 넣은 뒤 Commit 합니다.
+
 ## 처음 한 번만 하면 되는 설정
 
 ### 1. Personal API 키 만들기
