@@ -65,7 +65,13 @@
   .sync i{width:7px;height:7px;border-radius:50%;background:var(--hike);box-shadow:0 0 0 3px rgba(15,157,118,.16);flex:0 0 7px}
   .sync.stale i{background:#d9a400;box-shadow:0 0 0 3px rgba(217,164,0,.16)}
   .sync.none i{background:var(--muted);box-shadow:0 0 0 3px rgba(135,146,162,.16)}
-  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;min-height:0}
+  /* ---------- year filter ---------- */
+  .yearbar{display:flex;align-items:center;gap:10px;margin-top:12px;flex-wrap:wrap}
+  .yearbar .yl{font-size:10.5px;font-weight:750;letter-spacing:.1em;color:var(--muted);text-transform:uppercase;flex:0 0 auto}
+  .seg.year{margin-left:0;flex-wrap:nowrap;overflow-x:auto;max-width:100%;scrollbar-width:none;-ms-overflow-style:none}
+  .seg.year::-webkit-scrollbar{display:none}
+  .seg.year button{flex:0 0 auto}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;min-height:0}
   .chip{display:inline-flex;align-items:center;gap:7px;background:#fff;border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:12px;font-weight:600;color:var(--ink2);box-shadow:var(--shadow)}
   .chip button{border:0;background:transparent;cursor:pointer;color:var(--muted);font-size:14px;line-height:1;padding:0 0 0 2px}
   .chip button:hover{color:var(--run)}
@@ -105,7 +111,7 @@
   .grid-line{stroke:#eef1f6;stroke-width:1}
   .base-line{stroke:#e4e8f0;stroke-width:1}
   .bar{cursor:pointer;transition:opacity .15s}
-  .bar.dimmed{opacity:.32}
+  .bar.dimmed{opacity:.5}
   .colhit{fill:transparent;cursor:pointer}
   .colhit:hover{fill:rgba(15,23,42,.035)}
   .colsel{fill:rgba(239,91,42,.06);pointer-events:none}
@@ -125,6 +131,7 @@
   .pricks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:14px}
   .prick{border:1px solid var(--line);border-radius:13px;padding:13px 14px;background:linear-gradient(180deg,#fbfcfe,#fff)}
   .prick .lab{font-size:11px;color:var(--muted);font-weight:650;display:flex;align-items:center;gap:6px}
+  .prick .lab em.tag{font-style:normal;font-size:10px;font-weight:750;letter-spacing:0;color:var(--run);background:#fff3ee;border:1px solid #ffd9c9;border-radius:999px;padding:0 6px;line-height:16px}
   .prick .val{font-size:22px;font-weight:780;letter-spacing:-.03em;margin-top:6px;font-variant-numeric:tabular-nums;line-height:1.15}
   .prick .val em{font-style:normal;font-size:12px;font-weight:650;color:var(--ink2);margin-left:3px}
   .prick .who{font-size:11.5px;color:var(--ink2);margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -197,6 +204,10 @@
     .seg{margin-left:0;width:100%;justify-content:space-between;background:#e8ecf3}
     .seg button{flex:1 1 auto;justify-content:center;padding:7px 6px;font-size:12.5px}
     .seg button .n{display:none}
+    .yearbar{gap:8px;margin-top:10px;align-items:center}
+    .seg.year{width:auto;flex:1 1 auto;justify-content:flex-start;padding:3px}
+    .seg.year button{flex:0 0 auto;justify-content:center;padding:6px 12px;font-size:12.5px}
+    .seg.year button .n{display:inline}
     .hero{padding:18px 0 2px}
     .range{font-size:13.5px}
     .kpis{grid-template-columns:1fr;gap:10px}
@@ -239,6 +250,10 @@
       <div class="range" id="rangeLine">데이터를 불러오는 중…</div>
       <div class="sync none" id="syncBadge"><i></i><span>동기화 확인 중</span></div>
     </div>
+    <div class="yearbar">
+      <span class="yl" id="yearLabel">연도</span>
+      <div class="seg year" id="yearSeg" role="group" aria-labelledby="yearLabel"></div>
+    </div>
     <div class="chips" id="chips"></div>
   </section>
 
@@ -272,7 +287,7 @@
       <div class="chead">
         <div>
           <h2>연도별 추이</h2>
-          <p class="hint">막대를 누르면 그 해로 필터링 · 다시 누르면 해제</p>
+          <p class="hint">막대·연도를 누르면 그 해로 필터링 · 다시 누르면 해제</p>
         </div>
         <div class="seg small" id="metricSeg" role="group" aria-label="연도별 지표"></div>
       </div>
@@ -490,12 +505,35 @@
   function passSport(a) { return state.sport === 'all' || a.group === state.sport; }
   function passYear(a) { return !state.year || a.year === state.year; }
   function scoped() { return ALL.filter(a => passYear(a) && passSport(a)); }
+  function yearsDesc() {
+    return Array.from(new Set(ALL.map(a => a.year).filter(y => y != null))).sort((a, b) => b - a);
+  }
+  function latestYear() {
+    const ys = yearsDesc();
+    return ys.length ? ys[0] : null;
+  }
+
+  /* ================= 연도 전환 버튼 ================= */
+  function renderYearSeg() {
+    const host = $('#yearSeg');
+    const years = yearsDesc();
+    if (!years.length) { host.innerHTML = ''; return; }
+    const counts = new Map();
+    ALL.forEach(a => counts.set(a.year, (counts.get(a.year) || 0) + 1));
+    const items = [{ y: null, label: '전체', n: ALL.length }]
+      .concat(years.map(y => ({ y: y, label: String(y), n: counts.get(y) || 0 })));
+    host.innerHTML = items.map(it =>
+      '<button type="button" data-year="' + (it.y == null ? '' : it.y) + '" class="' + (state.year === it.y ? 'on' : '') + '" aria-pressed="' + (state.year === it.y) + '">' +
+      it.label + (it.n ? ' <span class="n">' + fmt(it.n, 0) + '</span>' : '') + '</button>'
+    ).join('');
+  }
 
   /* ================= 헤더 ================= */
   function renderHeader() {
     const seg = $('#sportSeg');
-    const counts = { all: ALL.length, run: 0, hike: 0, other: 0 };
-    ALL.forEach(a => { counts[a.group] += 1; });
+    const yearBase = ALL.filter(passYear);
+    const counts = { all: yearBase.length, run: 0, hike: 0, other: 0 };
+    yearBase.forEach(a => { counts[a.group] += 1; });
     const items = [{ k: 'all', label: '전체', emoji: '◎' }].concat(GROUP_ORDER.map(g => ({ k: g, label: GROUPS[g].label, emoji: GROUPS[g].emoji })));
     seg.innerHTML = items.map(it =>
       '<button type="button" data-sport="' + it.k + '" class="' + (state.sport === it.k ? 'on' : '') + '" aria-pressed="' + (state.sport === it.k) + '">' +
@@ -512,8 +550,10 @@
       const span = monthsBetween(dates[0], dates[dates.length - 1]);
       line.innerHTML = '<b>' + first.dateText + '</b> – <b>' + last.dateText + '</b>' +
         '<span class="sep">·</span>' + span +
-        '<span class="sep">·</span>총 <b>' + fmt(ALL.length, 0) + '건</b>';
+        '<span class="sep">·</span>전체 <b>' + fmt(ALL.length, 0) + '건</b>';
     }
+
+    renderYearSeg();
 
     const badge = $('#syncBadge');
     const synced = META.synced_at;
@@ -717,7 +757,7 @@
     const year = state.year || yearsWithData[yearsWithData.length - 1];
     const groups = state.sport === 'all' ? GROUP_ORDER : [state.sport];
     $('#monthTitle').textContent = year + '년 월별 마일리지';
-    $('#monthHint').textContent = state.year ? '연도 필터에 맞춘 12개월' : '가장 최근 연도 · 연도 막대를 누르면 그 해로 바뀝니다';
+    $('#monthHint').textContent = state.year ? '선택한 연도의 1~12월 · 연도 버튼이나 막대를 눌러 바꿀 수 있습니다' : '가장 최근 연도 기준 · 연도 버튼으로 연도를 고를 수 있습니다';
     $('#monthLegend').innerHTML = legendHTML(groups);
 
     const data = hasData.filter(a => a.year === year && passSport(a));
@@ -771,15 +811,17 @@
   function renderPRs() {
     const list = scoped();
     const grid = $('#prGrid');
-    $('#prHint').textContent = (state.year || state.sport !== 'all') ? '선택한 필터(' + fmt(list.length, 0) + '건) 안에서 계산한 값' : '전체 ' + fmt(list.length, 0) + '건에서 계산한 값';
+    const scopeLabel = (state.year ? state.year + '년' : '전체 기간') +
+      (state.sport !== 'all' ? ' · ' + GROUPS[state.sport].label + '만' : '');
+    $('#prHint').textContent = scopeLabel + ' · ' + fmt(list.length, 0) + '건에서 계산한 값 · 최고 페이스는 러닝 종목 기준';
     if (!list.length) { grid.innerHTML = '<p class="hint">조건에 맞는 활동이 없습니다.</p>'; return; }
 
     const byDist = list.filter(a => a.distance > 0);
     const byElev = list.filter(a => a.elev > 0);
-    const foot = list.filter(a => a.group !== 'other' && a.distance >= 3000 && a.moving > 0);
+    const runs = list.filter(a => a.group === 'run' && a.distance >= 100 && a.moving > 0);
     const longest = byDist.slice().sort((a, b) => b.distance - a.distance)[0];
     const climb = byElev.slice().sort((a, b) => b.elev - a.elev)[0];
-    const fastest = foot.slice().sort((a, b) => (a.moving / a.distance) - (b.moving / b.distance))[0];
+    const fastest = runs.slice().sort((a, b) => (a.moving / a.distance) - (b.moving / b.distance))[0];
     const longestTime = list.slice().sort((a, b) => b.moving - a.moving)[0];
     const totalDist = list.reduce((s, a) => s + a.distance, 0);
     const totalElev = list.reduce((s, a) => s + a.elev, 0);
@@ -791,7 +833,7 @@
     grid.innerHTML = [
       tile('🏅 최장 거리', longest ? km1(longest.distance) : '—', 'km', longest ? longest.name : '—', longest ? longest.dateText : ''),
       tile('⛰ 최다 상승고도', climb ? fmt(Math.round(climb.elev), 0) : '—', 'm', climb ? climb.name : '—', climb ? climb.dateText : ''),
-      tile('⚡ 최고 페이스', fastest ? paceText(fastest) : '—', '/km', fastest ? fastest.name + ' · ' + km1(fastest.distance) + 'km' : '3km 이상 러닝 기준', fastest ? fastest.dateText : ''),
+      tile('⚡ 최고 페이스 <em class="tag">러닝</em>', fastest ? paceText(fastest) : '—', '/km', fastest ? fastest.name + ' · ' + km1(fastest.distance) + 'km' : '러닝 기록 없음', fastest ? fastest.dateText : ''),
       tile('⏱ 최장 소요 시간', longestTime ? durText(longestTime.moving) : '—', '', longestTime ? longestTime.name : '—', longestTime ? longestTime.dateText : ''),
       tile('📏 누적 거리', fmt(totalDist / 1000, 1), 'km', fmt(list.length, 0) + '건 합계', ''),
       tile('🧗 누적 상승고도', fmt(Math.round(totalElev), 0), 'm', '에베레스트 ' + fmt(totalElev / 8848, 1) + '회분', '')
@@ -922,6 +964,15 @@
       renderAll();
     });
 
+    $('#yearSeg').addEventListener('click', e => {
+      const b = e.target.closest('button[data-year]');
+      if (!b) return;
+      const v = b.dataset.year;
+      state.year = v === '' ? null : +v;
+      state.limit = PAGE_SIZE;
+      renderAll();
+    });
+
     $('#chips').addEventListener('click', e => {
       const b = e.target.closest('button[data-clear]');
       if (!b) return;
@@ -1027,6 +1078,7 @@
         META.athlete = json && json.athlete ? json.athlete : null;
         const arr = json && Array.isArray(json.activities) ? json.activities : [];
         ALL = arr.map(normalize).filter(a => a.year != null);
+        state.year = latestYear();
         renderAll();
       })
       .catch(err => {
