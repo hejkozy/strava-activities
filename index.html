@@ -428,7 +428,7 @@
   function paceText(a) {
     if (!(a.distance > 0 && a.moving > 0)) return '—';
     if (a.group === 'other') {
-      if (/Ride|Bike/i.test(a.type)) return fmt((a.distance / 1000) / (a.moving / 3600), 1) + ' km/h';
+      if (/cycling|biking|bike|ride/i.test(a.type)) return fmt((a.distance / 1000) / (a.moving / 3600), 1) + ' km/h';
       return '—';
     }
     const spk = a.moving / (a.distance / 1000);
