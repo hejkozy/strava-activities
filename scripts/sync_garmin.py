@@ -31,6 +31,7 @@ import os
 import sys
 import time
 from datetime import datetime, timedelta, timezone
+from http import client as http_client
 from pathlib import Path
 from urllib import error, parse, request
 
@@ -43,6 +44,19 @@ PAGE_SIZE = 100          # Personal API 최대 페이지 크기
 MAX_PAGES = 300          # 100 × 300 = 30,000건 상한
 OVERLAP_DAYS = 14        # 증분 동기화 때 겹쳐 읽는 기간
 KST = timezone(timedelta(hours=9))
+
+# --- 재시도 정책 -----------------------------------------------------------
+# 가민 서버가 잠깐 502/503/504 를 돌려주는 일이 있다. 2026-12-16 09:02Z 자동 실행이
+# 토큰 교환에서 504 를 받고 3회 만에 포기해 실패 메일이 갔다. 같은 일이 다시 있어도
+# 몇 분 안에 스스로 회복하도록 시도 횟수를 넉넉히 둔다.
+RETRY_STATUS = frozenset((408, 425, 429, 500, 502, 503, 504))
+RETRY_DELAYS = (10, 20, 40, 60, 90)   # 합계 220초 · 최대 6회 시도
+REQUEST_TIMEOUT = 60                  # 요청 1회 타임아웃(초)
+RETRY_BUDGET = 600                    # 한 실행에서 재시도로 기다릴 수 있는 총 시간(초)
+RUN_DEADLINE = 900                    # 시작 후 이 시간(초)을 넘기면 재시도를 멈춘다 (워크플로 20분 안전선)
+
+_STARTED = time.monotonic()
+_RETRY_SPENT = 0.0
 
 DATA_PATH = Path(__file__).resolve().parent.parent / "data" / "activities.json"
 
@@ -62,29 +76,56 @@ def need_env(name: str) -> str:
     return value
 
 
-def http(method: str, url: str, headers: dict, body: bytes | None = None, tries: int = 3):
+def retry_wait(attempt: int, retry_after: str | None = None) -> float | None:
+    """다음 재시도까지 기다릴 초. 기다리면 안 되는 상황(한도 초과)이면 None."""
+    global _RETRY_SPENT
+    wait = float(RETRY_DELAYS[min(attempt - 1, len(RETRY_DELAYS) - 1)])
+    if retry_after:
+        try:
+            hinted = float(str(retry_after).strip())
+        except (TypeError, ValueError):
+            hinted = 0.0
+        if 0 < hinted <= 120:          # 서버가 알려 준 대기 시간을 존중한다
+            wait = max(wait, hinted)
+    if _RETRY_SPENT + wait > RETRY_BUDGET:
+        log(f"재시도 대기 한도({RETRY_BUDGET:.0f}초)에 닿아 더 기다리지 않습니다.")
+        return None
+    if time.monotonic() - _STARTED + wait > RUN_DEADLINE:
+        log(f"실행 시간 한도({RUN_DEADLINE:.0f}초)에 닿아 더 기다리지 않습니다.")
+        return None
+    _RETRY_SPENT += wait
+    return wait
+
+
+def http(method: str, url: str, headers: dict, body: bytes | None = None, tries: int | None = None):
+    tries = max(1, tries if tries is not None else len(RETRY_DELAYS) + 1)
+    retries = tries - 1
     last = None
     for attempt in range(1, tries + 1):
         req = request.Request(url, data=body, method=method, headers=headers)
         try:
-            with request.urlopen(req, timeout=60) as res:
+            with request.urlopen(req, timeout=REQUEST_TIMEOUT) as res:
                 return res.read(), res.headers, res.status
         except error.HTTPError as exc:
             text = exc.read().decode("utf-8", "replace")[:400]
             last = (exc.code, text)
-            if exc.code in (429, 500, 502, 503, 504) and attempt < tries:
-                wait = 10 * attempt
-                log(f"응답 {exc.code} · {wait}초 후 재시도")
-                time.sleep(wait)
-                continue
-            return None, exc.headers, exc.code
-        except error.URLError as exc:
-            last = ("network", str(exc.reason))
-            if attempt < tries:
-                log(f"네트워크 오류({exc.reason}) · 재시도")
-                time.sleep(5 * attempt)
-                continue
-            raise SystemExit(f"[garmin] 네트워크 오류 - {exc.reason}")
+            if exc.code not in RETRY_STATUS or attempt >= tries:
+                return None, exc.headers, exc.code
+            wait = retry_wait(attempt, exc.headers.get("Retry-After") if exc.headers else None)
+            if wait is None:
+                return None, exc.headers, exc.code
+            log(f"응답 {exc.code} · {wait:.0f}초 후 재시도 ({attempt}/{retries})")
+            time.sleep(wait)
+        except (error.URLError, TimeoutError, ConnectionError, http_client.HTTPException) as exc:
+            reason = getattr(exc, "reason", None) or exc
+            last = ("network", str(reason))
+            if attempt >= tries:
+                raise SystemExit(f"[garmin] 네트워크 오류 - {reason}")
+            wait = retry_wait(attempt)
+            if wait is None:
+                raise SystemExit(f"[garmin] 네트워크 오류 - {reason}")
+            log(f"네트워크 오류({reason}) · {wait:.0f}초 후 재시도 ({attempt}/{retries})")
+            time.sleep(wait)
     code, text = last if last else ("?", "")
     raise SystemExit(f"[garmin] 요청 실패 {code} - {text}")
 
@@ -107,7 +148,9 @@ def obtain_token(api_key: str) -> str:
             "새 키를 만들어 Secrets 의 GARMIN_PERSONAL_API_KEY 를 갱신해 주세요."
         )
     if body is None:
-        raise SystemExit(f"[garmin] 토큰 교환 실패 ({status})")
+        raise SystemExit(
+            f"[garmin] 토큰 교환 실패 ({status}) · {len(RETRY_DELAYS) + 1}회 시도 후 중단"
+        )
     token = body.decode("utf-8", "replace").strip().strip('"')
     if not token or token.startswith("{"):
         raise SystemExit(f"[garmin] 토큰 응답을 해석하지 못했습니다: {token[:200]}")
@@ -356,7 +399,12 @@ def main() -> int:
     athlete = {}
     if isinstance(store.get("athlete"), dict):
         athlete = store["athlete"]
-    profile = get_json(PROFILE_PATH, token)
+    try:
+        profile = get_json(PROFILE_PATH, token)
+    except SystemExit as exc:
+        # 프로필은 없어도 활동 데이터는 쓸 수 있으므로 여기서 실행을 끝내지 않는다
+        log(f"프로필 조회를 건너뜁니다 - {exc}")
+        profile = None
     if isinstance(profile, dict):
         for src, dst in (
             ("displayName", "display_name"), ("fullName", "full_name"),
