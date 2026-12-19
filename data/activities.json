@@ -1,9 +1,10 @@
 {
-  "synced_at": "2026-12-19T08:14:31+09:00",
+  "synced_at": "2026-12-20T07:39:37+09:00",
   "athlete": {"display_name": "68e3aa34-8b7a-4089-84c1-8af522b46521", "timezone": "Asia/Seoul"},
-  "count": 256,
+  "count": 257,
   "source": "Garmin Connect Personal API /activitylist-service/activities/search/activities",
   "activities": [
+    {"id": "25440529472", "sport_type": "hiking", "name": "하이킹", "distance": 2562.6, "moving_time": 3213, "elapsed_time": 4386, "elevation_gain": 276.0, "elevation_loss": 216.0, "average_speed": 0.584, "max_speed": 1.365, "average_hr": 137.0, "max_hr": 177.0, "calories": 365, "cadence": 72.8, "aerobic_te": 3.1, "anaerobic_te": 0.3, "training_load": 83.8, "steps": 4896, "start_date_local": "2026-12-19T16:19:04", "start_date": "2026-12-19T07:19:04Z"},
     {"id": "25391646031", "sport_type": "running", "name": "막달리기 송년회! 드디어 단톡방 입성", "distance": 8791.2, "moving_time": 3786, "elapsed_time": 4174, "elevation_gain": 231.0, "elevation_loss": 167.0, "average_speed": 2.131, "max_speed": 3.225, "average_hr": 169.0, "max_hr": 191.0, "calories": 592, "cadence": 156.0, "aerobic_te": 5.0, "anaerobic_te": 2.0, "training_load": 252.3, "steps": 10572, "start_date_local": "2026-12-14T19:41:24", "start_date": "2026-12-14T10:41:24Z"},
     {"id": "25367185094", "sport_type": "running", "name": "주말 공복 모닝런 so fresh!!", "distance": 9149.5, "moving_time": 3600, "elapsed_time": 3603, "elevation_gain": 21.0, "elevation_loss": 16.0, "average_speed": 2.54, "max_speed": 3.181, "average_hr": 169.0, "max_hr": 192.0, "calories": 560, "cadence": 185.1, "aerobic_te": 5.0, "training_load": 255.5, "steps": 11014, "start_date_local": "2026-12-12T07:07:48", "start_date": "2026-12-11T22:07:48Z"},
     {"id": "25319308770", "sport_type": "running", "name": "우중 막달리기!", "distance": 9183.0, "moving_time": 4184, "elapsed_time": 4404, "elevation_gain": 223.0, "elevation_loss": 162.0, "average_speed": 2.085, "max_speed": 2.925, "average_hr": 168.0, "max_hr": 190.0, "calories": 622, "cadence": 154.9, "aerobic_te": 4.7, "anaerobic_te": 0.1, "training_load": 208.6, "steps": 11108, "start_date_local": "2026-12-07T20:02:02", "start_date": "2026-12-07T11:02:02Z"},
