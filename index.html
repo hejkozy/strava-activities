@@ -61,6 +61,11 @@
   .range{font-size:15px;color:var(--ink2);font-weight:600}
   .range b{color:var(--ink);font-weight:750}
   .range .sep{color:#aab4c4;margin:0 8px;font-weight:400}
+  .heroacts{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .syncbtn{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:650;color:var(--run);background:#fff;border:1px solid color-mix(in srgb,var(--run) 32%,var(--line));border-radius:999px;padding:6px 12px;box-shadow:var(--shadow);text-decoration:none;white-space:nowrap;transition:background .15s,border-color .15s}
+  .syncbtn:hover{background:#fff4ef;border-color:var(--run);text-decoration:none}
+  .syncbtn:focus-visible{outline:2px solid var(--run);outline-offset:2px}
+  .syncbtn .ico{font-size:12.5px;line-height:1}
   .sync{display:inline-flex;align-items:center;gap:7px;font-size:12px;color:var(--ink2);background:#fff;border:1px solid var(--line);border-radius:999px;padding:6px 12px;box-shadow:var(--shadow)}
   .sync i{width:7px;height:7px;border-radius:50%;background:var(--hike);box-shadow:0 0 0 3px rgba(15,157,118,.16);flex:0 0 7px}
   .sync.stale i{background:#d9a400;box-shadow:0 0 0 3px rgba(217,164,0,.16)}
@@ -248,7 +253,10 @@
   <section class="hero">
     <div class="heroline">
       <div class="range" id="rangeLine">데이터를 불러오는 중…</div>
-      <div class="sync none" id="syncBadge"><i></i><span>동기화 확인 중</span></div>
+      <div class="heroacts">
+        <div class="sync none" id="syncBadge"><i></i><span>동기화 확인 중</span></div>
+        <a class="syncbtn" id="syncNowLink" href="https://github.com/hejkozy/strava-activities/actions/workflows/garmin-sync.yml" target="_blank" rel="noopener noreferrer" title="GitHub Actions의 'Garmin 동기화' 페이지가 열립니다. 거기서 'Run workflow'를 누르면 지금 바로 동기화됩니다." aria-label="지금 동기화 — GitHub Actions 페이지 열기"><span class="ico" aria-hidden="true">🔄</span>지금 동기화</a>
+      </div>
     </div>
     <div class="yearbar">
       <span class="yl" id="yearLabel">연도</span>
@@ -369,7 +377,7 @@
   /* ================= 설정 ================= */
   const DATA_URL = 'data/activities.json';
   const REPO = 'hejkozy/strava-activities';
-  const ACTIONS_URL = 'https://github.com/' + REPO + '/actions/workflows/sync-garmin.yml';
+  const ACTIONS_URL = 'https://github.com/' + REPO + '/actions/workflows/garmin-sync.yml';
   const REPO_URL = 'https://github.com/' + REPO;
   const PAGE_SIZE = 60;
 
@@ -1064,6 +1072,7 @@
   /* ================= 시작 ================= */
   function boot() {
     $('#actionsLink').href = ACTIONS_URL;
+    $('#syncNowLink').href = ACTIONS_URL;
     $('#repoLink').href = REPO_URL;
     $('#repoFoot').href = REPO_URL;
     syncMetricSeg();
