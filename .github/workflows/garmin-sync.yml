@@ -3,7 +3,7 @@ name: Garmin 동기화
 on:
   schedule:
     # UTC 20:00 = 한국시간(KST) 05:00
-    - cron: '0 20 * * *'
+    - cron: '0 2,9,20 * * *'
   workflow_dispatch:
     inputs:
       full:
