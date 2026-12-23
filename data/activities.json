@@ -1,9 +1,10 @@
 {
-  "synced_at": "2026-12-23T17:11:31+09:00",
+  "synced_at": "2026-12-24T01:13:26+09:00",
   "athlete": {"display_name": "68e3aa34-8b7a-4089-84c1-8af522b46521", "timezone": "Asia/Seoul"},
-  "count": 260,
+  "count": 261,
   "source": "Garmin Connect Personal API /activitylist-service/activities/search/activities",
   "activities": [
+    {"id": "25481979939", "sport_type": "hiking", "name": "하이킹", "distance": 8081.8, "moving_time": 10595, "elapsed_time": 23943, "elevation_gain": 1653.0, "elevation_loss": 589.0, "average_speed": 0.338, "max_speed": 2.386, "average_hr": 142.0, "max_hr": 167.0, "calories": 1981, "cadence": 39.0, "aerobic_te": 4.0, "training_load": 165.3, "steps": 8146, "start_date_local": "2026-12-23T10:28:11", "start_date": "2026-12-23T01:28:11Z"},
     {"id": "25461744407", "sport_type": "running", "name": "러닝", "distance": 9063.3, "moving_time": 4202, "elapsed_time": 4601, "elevation_gain": 229.0, "elevation_loss": 169.0, "average_speed": 1.97, "max_speed": 2.844, "average_hr": 158.0, "max_hr": 186.0, "calories": 591, "cadence": 154.9, "aerobic_te": 4.1, "training_load": 169.5, "steps": 11670, "start_date_local": "2026-12-21T19:40:35", "start_date": "2026-12-21T10:40:35Z"},
     {"id": "25458777909", "sport_type": "hiking", "name": "하이킹", "distance": 5017.3, "moving_time": 7808, "elapsed_time": 11942, "elevation_gain": 584.0, "elevation_loss": 661.0, "average_speed": 0.42, "max_speed": 4.308, "average_hr": 130.0, "max_hr": 173.0, "calories": 928, "cadence": 70.8, "aerobic_te": 3.5, "anaerobic_te": 1.7, "training_load": 132.5, "steps": 9922, "start_date_local": "2026-12-21T05:38:02", "start_date": "2026-12-20T20:38:02Z"},
     {"id": "25449398353", "sport_type": "hiking", "name": "도봉산-산개나리요정과 도봉산 9경구경💛", "distance": 6872.9, "moving_time": 8052, "elapsed_time": 11278, "elevation_gain": 657.0, "elevation_loss": 727.0, "average_speed": 0.609, "max_speed": 2.966, "average_hr": 147.0, "max_hr": 188.0, "calories": 1024, "cadence": 76.0, "aerobic_te": 4.5, "anaerobic_te": 1.7, "training_load": 206.5, "steps": 11542, "start_date_local": "2026-12-20T11:42:32", "start_date": "2026-12-20T02:42:32Z"},
