@@ -21,6 +21,14 @@ Personal API 동작 (2026-12 확인)
      페이지당 최대 100건(1000 은 500 오류), 최신 활동부터 내려온다.
   3) 활동 1건에 거리·시간·상승고도·평균/최대 심박·케이던스·칼로리 등이 이미 들어 있어
      활동별 상세 조회 없이 목록만으로 대시보드를 채울 수 있다.
+  4) 위치 정보: 목록 응답에 있으면 locationName / startLatitude / startLongitude /
+     endLatitude / endLongitude 를 함께 저장한다.
+  5) GPS 트랙(2026-12 추가): hiking · mountaineering · trail_running 활동은
+       GET /activity-service/activity/{id}/details  (geoPolylineDTO.polyline)
+       GET /download-service/export/gpx/activity/{id}  (GPX, 대체 경로)
+     를 차례로 시도해 좌표를 최대 250점으로 줄여 data/tracks/{id}.json 에 저장한다.
+     Personal API 가 해당 경로를 막으면(401/403/404 등) 트랙 수집만 조용히 끄고
+     위치·좌표 등 나머지 동기화는 그대로 끝낸다.
 """
 
 from __future__ import annotations
@@ -28,8 +36,11 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
+import subprocess
 import sys
 import time
+import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 from http import client as http_client
 from pathlib import Path
@@ -39,6 +50,8 @@ BASE_URL = "https://personal.connectapi.garmin.com"
 TOKEN_PATH = "/personalapitoken-service/personal-api/personal-api-key/token"
 ACTIVITIES_PATH = "/activitylist-service/activities/search/activities"
 PROFILE_PATH = "/userprofile-service/userprofile/settings"
+ACTIVITY_DETAIL_PATH = "/activity-service/activity/{id}/details"
+ACTIVITY_GPX_PATH = "/download-service/export/gpx/activity/{id}"
 
 PAGE_SIZE = 100          # Personal API 최대 페이지 크기
 MAX_PAGES = 300          # 100 × 300 = 30,000건 상한
@@ -59,6 +72,15 @@ _STARTED = time.monotonic()
 _RETRY_SPENT = 0.0
 
 DATA_PATH = Path(__file__).resolve().parent.parent / "data" / "activities.json"
+TRACKS_DIR = DATA_PATH.parent / "tracks"
+
+# --- GPS 트랙 수집 설정 -------------------------------------------------------
+TRACK_SPORTS = frozenset(("hiking", "mountaineering", "trail_running"))
+TRACK_MIN_DATE = "2026-01-01"       # 이 날짜 이후 활동만 트랙을 받는다
+TRACK_MAX_POINTS = 250               # 활동 1건당 저장하는 최대 좌표 수(첫·끝점 포함)
+TRACK_MAX_PER_RUN = 60               # 한 실행에서 새로 받는 트랙 상한
+TRACK_SLEEP = 0.35                   # 활동 사이 대기(초) — 서버에 부담을 주지 않게
+DIAG_PATTERN = re.compile(r"lat|lon|loc|start|end|gps|poly|track|route|map", re.I)
 
 
 def log(msg: str) -> None:
@@ -201,7 +223,14 @@ FIELD_MAP = (
     ("anaerobic_te", ("anaerobicTrainingEffect",), 1),
     ("training_load", ("activityTrainingLoad",), 1),
     ("steps", ("steps",), 0),
+    ("location_name", ("locationName",), None),
+    ("start_lat", ("startLatitude",), 5),
+    ("start_lon", ("startLongitude",), 5),
+    ("end_lat", ("endLatitude",), 5),
+    ("end_lon", ("endLongitude",), 5),
 )
+
+COORD_KEYS = ("start_lat", "start_lon", "end_lat", "end_lon")
 
 KEEP_RAW = ("activityName", "activityId", "activityType")
 
@@ -273,6 +302,14 @@ def clean(raw: dict) -> dict | None:
     for key in ("cadence", "aerobic_te", "anaerobic_te", "training_load", "steps", "elevation_loss"):
         if out.get(key) in (0, 0.0):
             out.pop(key, None)
+    # 좌표 0.0 은 "좌표 없음"과 같으므로 버린다
+    for key in COORD_KEYS:
+        if out.get(key) == 0 or out.get(key) == 0.0:
+            out.pop(key, None)
+    if isinstance(out.get("location_name"), str):
+        out["location_name"] = out["location_name"].strip()[:120]
+        if not out["location_name"]:
+            out.pop("location_name")
     return out
 
 
@@ -348,11 +385,381 @@ def fetch_activities(token: str, start_date: str | None, dry_run: bool) -> list[
     return collected
 
 
+# --------------------------------------------------------------------------
+# 진단 로그
+# --------------------------------------------------------------------------
+def _short(value, limit: int = 60) -> str:
+    if isinstance(value, str):
+        text = value
+    else:
+        try:
+            text = json.dumps(value, ensure_ascii=False)
+        except (TypeError, ValueError):
+            text = repr(value)
+    text = text.replace("\n", " ")
+    return text if len(text) <= limit else text[: limit - 1] + "…"
+
+
+def log_list_diagnostics(fetched: list) -> None:
+    """목록 응답에 어떤 위치·좌표·트랙 관련 필드가 오는지 이름만 찍는다(비밀값 없음)."""
+    dicts = [r for r in fetched if isinstance(r, dict)]
+    if not dicts:
+        return
+
+    # 1) 필드별 채워진 건수
+    counts: dict[str, int] = {}
+    for raw in dicts:
+        for key, value in raw.items():
+            if DIAG_PATTERN.search(key) and value not in (None, "", [], {}):
+                counts[key] = counts.get(key, 0) + 1
+    if counts:
+        summary = ", ".join(f"{k}={v}/{len(dicts)}" for k, v in sorted(counts.items()))
+        log(f"목록 응답 위치 관련 필드: {summary}")
+    else:
+        log("목록 응답에 위치·좌표 관련 필드가 없습니다.")
+
+    # 2) 트랙 종목 첫 활동 하나는 전체 키와 관련 키 샘플을 보여 준다
+    sample = None
+    for raw in dicts:
+        atype = raw.get("activityType")
+        sport = atype.get("typeKey") if isinstance(atype, dict) else str(atype or raw.get("activityTypeKey") or "")
+        if sport in TRACK_SPORTS:
+            sample = (sport, raw)
+            break
+    if sample is None:
+        sample = ("(트랙 종목 없음)", dicts[0])
+    sport, raw = sample
+    log(f"진단 샘플[{sport}] id={raw.get('activityId') or raw.get('activityID')} 키={sorted(raw.keys())}")
+    rel = {k: v for k, v in raw.items() if DIAG_PATTERN.search(k)}
+    for key in sorted(rel):
+        log(f"  {key} = {_short(rel[key])}")
+    for key in ("hasGps", "privacyType", "activityType", "eventType", "activityId"):
+        if key in raw and key not in rel:
+            log(f"  {key} = {_short(raw[key])}")
+
+
+# --------------------------------------------------------------------------
+# GPS 트랙
+# --------------------------------------------------------------------------
+def _coord(lat, lon):
+    a, b = num(lat), num(lon)
+    if a is None or b is None:
+        return None
+    if not (-90.0 <= a <= 90.0 and -180.0 <= b <= 180.0):
+        return None
+    if a == 0 and b == 0:
+        return None
+    return (round(a, 5), round(b, 5))
+
+
+def downsample(points: list, max_points: int = TRACK_MAX_POINTS) -> list:
+    """첫점과 끝점을 지키며 고르게 줄인다."""
+    n = len(points)
+    if n <= max_points:
+        return points
+    if max_points <= 2:
+        return [points[0], points[-1]][:max_points]
+    step = (n - 1) / (max_points - 1)
+    picked = []
+    last_idx = -1
+    for i in range(max_points):
+        idx = min(n - 1, int(round(i * step)))
+        if idx != last_idx:
+            picked.append(points[idx])
+            last_idx = idx
+    return picked
+
+
+def polyline_from_details(data) -> tuple[list, dict]:
+    """details 응답에서 좌표 목록과 geoPolylineDTO 끝점 정보를 꺼낸다."""
+    if not isinstance(data, dict):
+        return [], {}
+    geo = data.get("geoPolylineDTO")
+    pts: list = []
+    if isinstance(geo, dict):
+        poly = geo.get("polyline")
+        if isinstance(poly, list):
+            for item in poly:
+                if isinstance(item, dict):
+                    c = _coord(item.get("lat"), item.get("lon"))
+                    if c:
+                        pts.append(c)
+    if not pts:
+        # 일부 응답은 metricDescriptors 의 directLatitude/directLongitude 로 준다
+        descs = data.get("metricDescriptors")
+        rows = data.get("activityDetailMetrics")
+        if isinstance(descs, list) and isinstance(rows, list):
+            idx_lat = idx_lon = None
+            for d in descs:
+                if isinstance(d, dict):
+                    if d.get("key") == "directLatitude":
+                        idx_lat = d.get("metricsIndex")
+                    elif d.get("key") == "directLongitude":
+                        idx_lon = d.get("metricsIndex")
+            if idx_lat is not None and idx_lon is not None:
+                for row in rows:
+                    m = row.get("metrics") if isinstance(row, dict) else None
+                    if isinstance(m, list) and max(idx_lat, idx_lon) < len(m):
+                        c = _coord(m[idx_lat], m[idx_lon])
+                        if c:
+                            pts.append(c)
+    ends = {}
+    if isinstance(geo, dict):
+        sp = geo.get("startPoint")
+        ep = geo.get("endPoint")
+        if isinstance(sp, dict):
+            c = _coord(sp.get("lat"), sp.get("lon"))
+            if c:
+                ends["start"] = c
+        if isinstance(ep, dict):
+            c = _coord(ep.get("lat"), ep.get("lon"))
+            if c:
+                ends["end"] = c
+    return pts, ends
+
+
+def points_from_gpx(body: bytes) -> list:
+    try:
+        root = ET.fromstring(body)
+    except ET.ParseError:
+        return []
+    pts: list = []
+    for el in root.iter():
+        tag = el.tag.rsplit("}", 1)[-1]
+        if tag == "trkpt" or tag == "rtept":
+            c = _coord(el.get("lat"), el.get("lon"))
+            if c:
+                pts.append(c)
+    return pts
+
+
+def _auth_headers(token: str, accept: str) -> dict:
+    return {"Authorization": f"Bearer {token}", "Accept": accept}
+
+
+def _status_summary(headers) -> str:
+    if not headers:
+        return ""
+    ctype = headers.get("Content-Type", "") if hasattr(headers, "get") else ""
+    return f" content-type={ctype}" if ctype else ""
+
+
+def _track_get(token: str, url: str, accept: str):
+    """트랙 조회 1회. 재시도 없이 (status, body, headers) 를 돌려주고 예외를 올리지 않는다."""
+    try:
+        return http("GET", url, _auth_headers(token, accept), tries=1)
+    except SystemExit as exc:
+        log(f"트랙 요청 중단 - {exc}")
+        return None, None, "network"
+
+
+def fetch_tracks(token: str, by_id: dict, tracks_dir: Path, max_per_run: int) -> dict:
+    """hiking/mountaineering/trail_running 활동의 GPS 트랙을 받아 by_id 와 tracks_dir 에 반영한다.
+
+    어떤 실패도 예외로 올리지 않는다(전체 동기화는 계속). 반환값은 실행 통계 dict.
+    """
+    stats = {
+        "candidates": 0, "saved": 0, "from_details": 0, "from_gpx": 0,
+        "no_points": 0, "errors": 0, "statuses": {},
+        "details_supported": None, "gpx_supported": None,
+    }
+
+    def bump(status) -> None:
+        key = str(status)
+        stats["statuses"][key] = stats["statuses"].get(key, 0) + 1
+
+    candidates = []
+    for act in by_id.values():
+        if act.get("sport_type") not in TRACK_SPORTS:
+            continue
+        if str(act.get("start_date_local") or "") < TRACK_MIN_DATE:
+            continue
+        aid = str(act.get("id") or "")
+        if not aid:
+            continue
+        if (tracks_dir / f"{aid}.json").exists():
+            act["has_track"] = True
+            continue
+        if act.get("has_track") is True or act.get("has_track") is False:
+            continue          # 이미 받았거나 없다고 확인한 활동
+        candidates.append(act)
+
+    candidates.sort(key=lambda a: (a.get("start_date_local") or "", a.get("id") or ""), reverse=True)
+    stats["candidates"] = len(candidates)
+    if not candidates:
+        log("트랙: 새로 받을 활동이 없습니다.")
+        stats["details_supported"] = True
+        stats["gpx_supported"] = True
+        return stats
+    if max_per_run <= 0:
+        log(f"트랙: 이번 실행에서 건너뜀 (후보 {len(candidates)}건)")
+        return stats
+
+    todo = candidates[:max_per_run]
+    log(f"트랙: 후보 {len(candidates)}건 중 {len(todo)}건 시도 (종목 {sorted(TRACK_SPORTS)}, {TRACK_MIN_DATE} 이후)")
+    details_ok = True   # details 경로를 아직 시도할 만한가
+    gpx_ok = True       # GPX 대체 경로를 아직 시도할 만한가
+    gpx_misses = 0
+    dead_codes = (401, 402, 403, 405, 406, 501, "network")
+
+    for idx, act in enumerate(todo):
+        if not details_ok and not gpx_ok:
+            log("트랙: 두 경로 모두 사용할 수 없어 남은 활동은 건너뜁니다.")
+            break
+        aid = str(act.get("id"))
+        points: list = []
+        ends: dict = {}
+        source = None
+        details_status = None
+        gpx_status = None
+        details_ok_this = False
+        gpx_ok_this = False
+
+        if details_ok:
+            url = BASE_URL + ACTIVITY_DETAIL_PATH.format(id=aid) + "?" + parse.urlencode(
+                {"maxChartSize": 200, "maxPolylineSize": 1000}
+            )
+            body, headers_out, details_status = _track_get(token, url, "application/json")
+            bump(details_status)
+            if details_status == 200 and body:
+                details_ok_this = True
+                try:
+                    data = json.loads(body.decode("utf-8"))
+                except (UnicodeDecodeError, json.JSONDecodeError):
+                    data = None
+                points, ends = polyline_from_details(data)
+                if points:
+                    source = "details-polyline"
+                if idx == 0:
+                    keys = sorted(data.keys()) if isinstance(data, dict) else [type(data).__name__]
+                    geo = data.get("geoPolylineDTO") if isinstance(data, dict) else None
+                    log(f"트랙 probe details id={aid} → HTTP 200{_status_summary(headers_out)} keys={keys}")
+                    log(f"  geoPolylineDTO: {_short(geo, 160)} · polyline {len(points)}점")
+            elif details_status in dead_codes:
+                details_ok = False
+                log(f"트랙: details 엔드포인트 사용 불가(HTTP {details_status}) · details 건너뜀")
+            elif details_status == 404:
+                log(f"트랙 probe details id={aid} → HTTP 404 (경로 또는 활동 없음)")
+            else:
+                log(f"트랙 details 실패 id={aid} → HTTP {details_status}")
+
+        if not points and gpx_ok:
+            url = BASE_URL + ACTIVITY_GPX_PATH.format(id=aid)
+            body, headers_out, gpx_status = _track_get(token, url, "*/*")
+            bump(gpx_status)
+            if gpx_status == 200 and body:
+                gpx_ok_this = True
+                points = points_from_gpx(body)
+                if points:
+                    source = "gpx"
+                gpx_misses = 0
+                if idx == 0:
+                    log(f"트랙 probe gpx id={aid} → HTTP 200{_status_summary(headers_out)} len={len(body)} trkpt={len(points)}")
+            elif gpx_status in dead_codes:
+                gpx_ok = False
+                log(f"트랙: GPX 엔드포인트 사용 불가(HTTP {gpx_status}) · GPX 건너뜀")
+            elif gpx_status == 404:
+                gpx_misses += 1
+                if idx == 0:
+                    log(f"트랙 probe gpx id={aid} → HTTP 404")
+                if gpx_misses >= 3:
+                    gpx_ok = False
+                    log("트랙: GPX 가 연속 404 · GPX 건너뜀")
+            else:
+                gpx_misses = 0
+                log(f"트랙 GPX 실패 id={aid} → HTTP {gpx_status}")
+
+        # 첫 활동에서 details 가 404 면 details 경로가 없는 것으로 보고 GPX 로만 간다
+        if idx == 0 and details_ok and details_status == 404:
+            details_ok = False
+            if gpx_ok_this or points:
+                log("트랙: details 는 404 · 이번 실행에서는 GPX 로만 받습니다")
+            elif gpx_status == 404:
+                gpx_ok = False
+                log("트랙: details·GPX 모두 404 · 이번 실행에서는 트랙 수집을 끕니다")
+            else:
+                log("트랙: details 는 404 · GPX 만 계속 시도합니다")
+
+        if points:
+            pts = downsample(points, TRACK_MAX_POINTS)
+            first, last = pts[0], pts[-1]
+            if "start" in ends:
+                first = ends["start"]
+            if "end" in ends:
+                last = ends["end"]
+            act["start_lat"], act["start_lon"] = first
+            act["end_lat"], act["end_lon"] = last
+            act["has_track"] = True
+            payload = {
+                "id": aid,
+                "sport_type": act.get("sport_type"),
+                "name": act.get("name"),
+                "start_date_local": act.get("start_date_local"),
+                "source": source,
+                "point_count": len(pts),
+                "points": [[p[0], p[1]] for p in pts],
+            }
+            try:
+                tracks_dir.mkdir(parents=True, exist_ok=True)
+                (tracks_dir / f"{aid}.json").write_text(
+                    json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + "\n",
+                    encoding="utf-8",
+                )
+            except OSError as exc:
+                stats["errors"] += 1
+                log(f"트랙 저장 실패 {aid}: {exc}")
+            else:
+                stats["saved"] += 1
+                stats["from_details" if source == "details-polyline" else "from_gpx"] += 1
+                log(f"트랙 저장 {aid} ({act.get('sport_type')}, {act.get('start_date_local')}) · {len(points)}점 → {len(pts)}점 · {source}")
+        elif details_ok_this or gpx_ok_this or details_status in (200, 404) or gpx_status in (200, 404):
+            # 응답은 정상(200) 또는 404 인데 좌표가 없다 → 받을 트랙이 없는 활동으로 표시
+            act["has_track"] = False
+            stats["no_points"] += 1
+            log(f"트랙 없음 {aid} ({act.get('sport_type')}, {act.get('start_date_local')})")
+        else:
+            stats["errors"] += 1
+
+        time.sleep(TRACK_SLEEP)
+
+    stats["details_supported"] = details_ok
+    stats["gpx_supported"] = gpx_ok
+    return stats
+
+
+def stage_tracks_for_commit(tracks_dir: Path) -> None:
+    """GitHub Actions 에서만: 워크플로 커밋 단계가 data/tracks 도 함께 커밋하도록 staged 로 올린다.
+
+    워크플로는 `git add data/activities.json` 뒤 `git diff --cached --quiet` 로 변경 여부를 보고
+    `git commit`(경로 지정 없음) 으로 커밋한다. 여기서 data/tracks 를 staged 로 올려 두면
+    워크플로 파일을 건드리지 않고도 트랙 파일이 같은 커밋에 들어간다. 실패해도 치명적이지 않다.
+    """
+    if os.environ.get("GITHUB_ACTIONS") != "true":
+        return
+    if not tracks_dir.exists():
+        return
+    try:
+        result = subprocess.run(
+            ["git", "add", "-A", "data/tracks"],
+            cwd=str(tracks_dir.parent.parent), capture_output=True, text=True, timeout=60,
+        )
+        if result.returncode == 0:
+            log("data/tracks 를 git staging 에 올렸습니다 (워크플로 커밋에 포함).")
+        else:
+            log(f"data/tracks staging 실패(무시): {result.stderr.strip()[:200]}")
+    except (OSError, subprocess.SubprocessError) as exc:
+        log(f"data/tracks staging 예외(무시): {exc}")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Garmin Connect Personal API → data/activities.json")
     parser.add_argument("--data", default=str(DATA_PATH), help="저장할 JSON 경로")
     parser.add_argument("--full", action="store_true", help="증분이 아니라 전체를 다시 받기")
     parser.add_argument("--dry-run", action="store_true", help="파일을 쓰지 않고 결과만 출력")
+    parser.add_argument("--tracks", dest="tracks", action="store_true", default=True, help="GPS 트랙도 받기(기본)")
+    parser.add_argument("--no-tracks", dest="tracks", action="store_false", help="GPS 트랙 수집을 건너뛰기")
+    parser.add_argument("--max-tracks", type=int, default=TRACK_MAX_PER_RUN, help="한 실행에서 받을 트랙 수 상한")
+    parser.add_argument("--tracks-dir", default=str(TRACKS_DIR), help="트랙 JSON 을 저장할 폴더")
     args = parser.parse_args()
 
     path = Path(args.data)
@@ -375,6 +782,7 @@ def main() -> int:
     token = obtain_token(need_env("GARMIN_PERSONAL_API_KEY"))
     log("액세스 토큰 발급 완료 (수명 24시간)")
     fetched = fetch_activities(token, start_date, args.dry_run)
+    log_list_diagnostics(fetched)
 
     added = 0
     for raw in fetched:
@@ -389,6 +797,21 @@ def main() -> int:
         else:
             by_id[key] = act
             added += 1
+
+    tracks_dir = Path(args.tracks_dir)
+    if args.tracks and not args.dry_run:
+        try:
+            tstats = fetch_tracks(token, by_id, tracks_dir, args.max_tracks)
+            log(
+                "트랙 결과: 후보 {candidates} · 저장 {saved}(details {from_details}, gpx {from_gpx}) · "
+                "트랙 없음 {no_points} · 오류 {errors} · 상태 {statuses} · "
+                "details 사용가능={details_supported} gpx 사용가능={gpx_supported}".format(**tstats)
+            )
+            stage_tracks_for_commit(tracks_dir)
+        except Exception as exc:  # 트랙 문제로 전체 동기화가 실패하면 안 된다
+            log(f"트랙 수집을 건너뜁니다 (오류: {type(exc).__name__}: {exc})")
+    elif args.dry_run and args.tracks:
+        log("--dry-run 이라 트랙 수집은 건너뜁니다.")
 
     merged_list = sorted(
         by_id.values(),
