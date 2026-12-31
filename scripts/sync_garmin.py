@@ -712,8 +712,13 @@ def fetch_tracks(token: str, by_id: dict, tracks_dir: Path, max_per_run: int) ->
                 stats["saved"] += 1
                 stats["from_details" if source == "details-polyline" else "from_gpx"] += 1
                 log(f"트랙 저장 {aid} ({act.get('sport_type')}, {act.get('start_date_local')}) · {len(points)}점 → {len(pts)}점 · {source}")
-        elif details_ok_this or gpx_ok_this or details_status in (200, 404) or gpx_status in (200, 404):
-            # 응답은 정상(200) 또는 404 인데 좌표가 없다 → 받을 트랙이 없는 활동으로 표시
+        elif details_ok_this or gpx_ok_this:
+            # 응답은 정상(200)인데 좌표가 없다 → GPS 기록이 없는 활동
+            act["has_track"] = False
+            stats["no_points"] += 1
+            log(f"트랙 없음 {aid} ({act.get('sport_type')}, {act.get('start_date_local')})")
+        elif (details_status in (200, 404) or gpx_status in (200, 404)) and (details_ok or gpx_ok):
+            # 경로는 살아 있는데 이 활동만 404 → 기록이 없는 활동으로 보고 다음 실행에서 건넌다
             act["has_track"] = False
             stats["no_points"] += 1
             log(f"트랙 없음 {aid} ({act.get('sport_type')}, {act.get('start_date_local')})")
@@ -724,6 +729,11 @@ def fetch_tracks(token: str, by_id: dict, tracks_dir: Path, max_per_run: int) ->
 
     stats["details_supported"] = details_ok
     stats["gpx_supported"] = gpx_ok
+    if not details_ok and not gpx_ok:
+        # 이번 실행에서 두 경로 모두 막혔다 → 전에 404 때문에 붙은 has_track=false 표시를 지운다
+        for act in by_id.values():
+            if act.get("sport_type") in TRACK_SPORTS and act.get("has_track") is False:
+                act.pop("has_track", None)
     return stats
 
 
