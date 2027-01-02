@@ -1,9 +1,10 @@
 {
-  "synced_at": "2027-01-02T10:03:43+09:00",
+  "synced_at": "2027-01-02T17:43:54+09:00",
   "athlete": {"display_name": "68e3aa34-8b7a-4089-84c1-8af522b46521", "timezone": "Asia/Seoul"},
-  "count": 263,
+  "count": 264,
   "source": "Garmin Connect Personal API /activitylist-service/activities/search/activities",
   "activities": [
+    {"id": "25583011357", "sport_type": "walking", "name": "보행", "distance": 14396.0, "moving_time": 13400, "elapsed_time": 15651, "elevation_gain": 454.0, "elevation_loss": 428.0, "average_speed": 0.92, "max_speed": 3.049, "average_hr": 103.0, "max_hr": 148.0, "calories": 898, "cadence": 91.8, "aerobic_te": 1.4, "training_load": 16.7, "steps": 23162, "start_lat": 33.24748, "start_lon": 126.55847, "end_lat": 33.2492, "end_lon": 126.50829, "start_date_local": "2027-01-02T09:26:42", "start_date": "2027-01-02T00:26:42Z"},
     {"id": "25497937664", "sport_type": "running", "name": "리커버리+LSD+해파랑길47코스=🎅", "distance": 12250.0, "moving_time": 5644, "elapsed_time": 5909, "elevation_gain": 44.0, "elevation_loss": 39.0, "average_speed": 2.073, "max_speed": 2.539, "average_hr": 144.0, "max_hr": 159.0, "calories": 711, "cadence": 170.0, "aerobic_te": 3.4, "training_load": 113.6, "steps": 16674, "start_date_local": "2026-12-25T07:40:10", "start_date": "2026-12-24T22:40:10Z", "start_lat": 38.3211, "start_lon": 128.52744, "end_lat": 38.33131, "end_lon": 128.52745},
     {"id": "25489392313", "sport_type": "hiking", "name": "하이킹", "distance": 7735.0, "moving_time": 10168, "elapsed_time": 18202, "elevation_gain": 374.0, "elevation_loss": 1499.0, "average_speed": 0.425, "max_speed": 8.489, "average_hr": 132.0, "max_hr": 166.0, "calories": 1326, "cadence": 54.7, "aerobic_te": 3.2, "training_load": 94.1, "steps": 10642, "start_date_local": "2026-12-24T07:12:31", "start_date": "2026-12-23T22:12:31Z", "start_lat": 38.12664, "start_lon": 128.4535, "end_lat": 38.08485, "end_lon": 128.44903, "has_track": true},
     {"id": "25481979939", "sport_type": "hiking", "name": "하이킹", "distance": 8081.8, "moving_time": 10595, "elapsed_time": 23943, "elevation_gain": 1653.0, "elevation_loss": 589.0, "average_speed": 0.338, "max_speed": 2.386, "average_hr": 142.0, "max_hr": 167.0, "calories": 1981, "cadence": 39.0, "aerobic_te": 4.0, "training_load": 165.3, "steps": 8146, "start_date_local": "2026-12-23T10:28:11", "start_date": "2026-12-23T01:28:11Z", "start_lat": 38.08486, "start_lon": 128.44902, "end_lat": 38.12663, "end_lon": 128.45438, "has_track": true},
